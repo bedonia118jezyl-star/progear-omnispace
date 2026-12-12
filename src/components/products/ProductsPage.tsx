@@ -20,6 +20,7 @@ type Variant = {
   price: number;
   stock_quantity: number;
   is_active: boolean;
+  attributes?: Record<string, unknown> | null;
 };
 
 type Product = {
@@ -592,6 +593,7 @@ export default function ProductsPage() {
                           <th>SIZE</th>
                           <th>COLOR</th>
                           <th>MATERIAL</th>
+                          <th>ATTRIBUTES</th>
                           <th>PRICE</th>
                           <th>STOCK</th>
                           <th>STATUS</th>
@@ -606,6 +608,22 @@ export default function ProductsPage() {
                               <td>{variant.color || "—"}</td>
                               <td>{variant.material || "—"}</td>
                               <td>
+                                {Object.entries(variant.attributes || {})
+                                  .map(([key, value]) => {
+                                    const label = key
+                                      .replace(/_/g, " ")
+                                      .replace(/\b\w/g, (char) => char.toUpperCase());
+
+                                    const displayValue =
+                                      typeof value === "object" && value !== null
+                                        ? JSON.stringify(value)
+                                        : String(value);
+
+                                    return `${label}: ${displayValue}`;
+                                  })
+                                  .join(", ") || "—"}
+                              </td>
+                              <td>
                                 ₱{Number(variant.price).toLocaleString("en-PH", {
                                   minimumFractionDigits: 2,
                                 })}
@@ -616,7 +634,7 @@ export default function ProductsPage() {
                           ))
                         ) : (
                           <tr>
-                            <td colSpan={7} className="product-empty">
+                            <td colSpan={8} className="product-empty">
                               No variants available.
                             </td>
                           </tr>
