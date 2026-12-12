@@ -13,6 +13,23 @@ from backend.services.inventory_service import (
 router = APIRouter(prefix="/inventory", tags=["Inventory"])
 
 
+@router.get("/locations")
+def list_inventory_locations(
+    current_user=Depends(require_permission("inventory.view"))
+):
+    from backend.supabase_client import admin_supabase
+
+    response = (
+        admin_supabase.table("inventory_locations")
+        .select("id, name, code, location_type, address, is_active")
+        .eq("is_active", True)
+        .order("name")
+        .execute()
+    )
+
+    return response.data
+
+
 @router.get("/stock")
 def list_inventory(
     location_id: int | None = Query(default=None, gt=0),

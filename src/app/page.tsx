@@ -1,5 +1,5 @@
-import ManagerialApp from "../components/managerial/ManagerialApp";
+import { redirect } from "next/navigation";
 
 export default function Home() {
-  return <ManagerialApp />;
+  redirect("/managerial");
 }

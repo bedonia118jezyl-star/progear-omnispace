@@ -19,6 +19,7 @@ from backend.routers.payments import router as payments_router
 from backend.routers.orders import router as orders_router
 from backend.routers.cancellations import router as cancellations_router
 from fastapi.middleware.cors import CORSMiddleware
+from backend.routers.auth import router as auth_router
 
 
 @asynccontextmanager
@@ -69,6 +70,7 @@ app.include_router(returns_router)
 app.include_router(payments_router)
 app.include_router(orders_router)
 app.include_router(cancellations_router)
+app.include_router(auth_router)
 
 @app.get("/")
 def home():

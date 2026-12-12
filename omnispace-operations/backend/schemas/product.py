@@ -19,10 +19,15 @@ class ProductVariantCreate(BaseModel):
     color: Optional[str] = None
     material: Optional[str] = None
     price: float = Field(ge=0, le=9999999999.99)
+    stock_quantity: int = Field(default=0, ge=0)
+    attributes: Optional[dict[str, object]] = None
 
     @field_validator("sku", mode="before")
     @classmethod
     def validate_sku(cls, value):
+        if not isinstance(value, str):
+            raise ValueError("SKU must be a string.")
+
         value = value.strip()
 
         if not value:

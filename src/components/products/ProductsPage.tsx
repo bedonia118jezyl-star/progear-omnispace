@@ -52,7 +52,11 @@ type Activity = {
 
 const AUDIENCES = ["Men", "Women", "Kids", "Unisex"];
 
-export default function ProductsPage() {
+export default function ProductsPage({
+  canCreate,
+}: {
+  canCreate: boolean;
+}) {
   const [products, setProducts] = useState<Product[]>([]);
 
   const [departments, setDepartments] = useState<FilterOption[]>([]);

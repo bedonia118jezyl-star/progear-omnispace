@@ -102,8 +102,24 @@ def get_cancellations(
             query = query.eq("status", status_filter)
 
         response = query.execute()
+        cancellations = response.data or []
 
-        return response.data or []
+        # Attach only refunds belonging to each cancellation.
+        for cancellation in cancellations:
+            refund_response = (
+                admin_supabase
+                .table("refund_transactions")
+                .select(
+                    "id,cancellation_id,amount,refund_method,status,"
+                    "reference_number,notes,created_at"
+                )
+                .eq("cancellation_id", cancellation["id"])
+                .order("created_at", desc=True)
+                .execute()
+            )
+            cancellation["refunds"] = refund_response.data or []
+
+        return cancellations
 
     except Exception as exc:
         logger.exception("Unable to retrieve cancellations.")

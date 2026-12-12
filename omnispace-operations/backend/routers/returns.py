@@ -23,6 +23,102 @@ router = APIRouter(
 )
 
 
+
+@router.get("/staff/list")
+def list_staff_returns(
+    limit: int = 100,
+    current_user: dict = Depends(require_permission("returns.view"))
+):
+    """Staff return queue with sale items and payment records."""
+    from fastapi import HTTPException
+    from backend.supabase_client import admin_supabase
+
+    if limit < 1 or limit > 500:
+        raise HTTPException(status_code=400, detail="Limit must be between 1 and 500.")
+
+    try:
+        response = (
+            admin_supabase.table("returns")
+            .select("id, sale_id, return_number, return_date, reason, status, refund_amount, notes, created_at")
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        rows = response.data or []
+        sale_ids = list({r["sale_id"] for r in rows})
+        sales = {}
+        if sale_ids:
+            sale_response = (
+                admin_supabase.table("sales")
+                .select("id, order_number, customer_id, sales_channel, payment_status, total_amount, created_at")
+                .in_("id", sale_ids)
+                .execute()
+            )
+            sales = {s["id"]: s for s in (sale_response.data or [])}
+
+        return_ids = [r["id"] for r in rows]
+        items_by_return = {}
+        if return_ids:
+            item_response = (
+                admin_supabase.table("return_items")
+                .select("id, return_id, sale_item_id, quantity, condition, disposition_processed_at")
+                .in_("return_id", return_ids)
+                .execute()
+            )
+            items = item_response.data or []
+            sale_item_ids = list({i["sale_item_id"] for i in items})
+            sale_items = {}
+            if sale_item_ids:
+                si_response = (
+                    admin_supabase.table("sale_items")
+                    .select("id, variant_id, quantity, unit_price, subtotal")
+                    .in_("id", sale_item_ids)
+                    .execute()
+                )
+                sale_items = {i["id"]: i for i in (si_response.data or [])}
+            variant_ids = list({i["variant_id"] for i in sale_items.values()})
+            variants = {}
+            products = {}
+            if variant_ids:
+                v_response = (
+                    admin_supabase.table("product_variants")
+                    .select("id, product_id, sku, size, color")
+                    .in_("id", variant_ids)
+                    .execute()
+                )
+                variants = {v["id"]: v for v in (v_response.data or [])}
+                product_ids = list({v["product_id"] for v in variants.values()})
+                if product_ids:
+                    p_response = (
+                        admin_supabase.table("products")
+                        .select("id, name")
+                        .in_("id", product_ids)
+                        .execute()
+                    )
+                    products = {p["id"]: p for p in (p_response.data or [])}
+            for item in items:
+                si = sale_items.get(item["sale_item_id"], {})
+                variant = variants.get(si.get("variant_id"), {})
+                item["sale_item"] = si
+                item["variant"] = variant
+                item["product"] = products.get(variant.get("product_id"))
+                items_by_return.setdefault(item["return_id"], []).append(item)
+
+        result = []
+        for row in rows:
+            row["sale"] = sales.get(row["sale_id"], {})
+            row["items"] = items_by_return.get(row["id"], [])
+            result.append(row)
+        return {"count": len(result), "returns": result}
+
+    except HTTPException:
+        raise
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Unable to retrieve staff returns queue.")
+        raise HTTPException(status_code=500, detail="Unable to retrieve return requests.")
+
+
 @router.post("/", status_code=status.HTTP_201_CREATED)
 def create_return(
     payload: ReturnRequestCreate,
