@@ -1,4 +1,5 @@
 import asyncio
+import os
 from contextlib import asynccontextmanager
 
 from backend.services.payment_scheduler import payment_expiration_scheduler
@@ -24,38 +25,44 @@ from backend.routers.auth import router as auth_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    scheduler_task = asyncio.create_task(
-        payment_expiration_scheduler()
-    )
-
+    scheduler_task = asyncio.create_task(payment_expiration_scheduler())
     yield
-
     scheduler_task.cancel()
-
     try:
         await scheduler_task
     except asyncio.CancelledError:
         pass
 
+
 app = FastAPI(
     title="ProGear Sports Center API",
     description="Backend API for OmniSpace Sports Management System",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
 )
 
+# Add the deployed frontend domain through FRONTEND_URL.
+# Multiple origins can be comma-separated if needed.
+frontend_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "FRONTEND_URL",
+        "https://progear-omnispace.vercel.app",
+    ).split(",")
+    if origin.strip()
+]
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:3000",
-        "http://127.0.0.1:3000"
+        "http://127.0.0.1:3000",
+        *frontend_origins,
     ],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 
 app.include_router(products_router)
 app.include_router(checkout_router)
@@ -72,16 +79,15 @@ app.include_router(orders_router)
 app.include_router(cancellations_router)
 app.include_router(auth_router)
 
+
 @app.get("/")
 def home():
     return {
         "message": "Welcome to ProGear Sports Center API",
-        "status": "running"
+        "status": "running",
     }
 
 
 @app.get("/health")
 def health_check():
-    return {
-        "status": "healthy"
-    }
+    return {"status": "healthy"}
