@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environment
+.venv/
+venv/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Supabase local temporary files
+supabase/.temp/
+
+# Local backup files
+*.backup.*
+
+# Duplicate frontend inside backend
+/omnispace-operations/src/

@@ -1,0 +1,336 @@
+
+import logging
+
+from typing import Literal
+from pydantic import BaseModel
+from backend.services.order_fulfillment_service import update_order_fulfillment
+
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from backend.auth import get_current_user
+from backend.user_service import identify_user
+from backend.supabase_client import admin_supabase
+from backend.permissions import require_permission
+
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(
+    prefix="/orders",
+    tags=["Customer Orders"]
+)
+
+
+class FulfillmentUpdateRequest(BaseModel):
+    action: Literal["accept", "prepare", "complete"]
+    tracking_number: str | None = None
+    notes: str | None = None
+
+@router.get("/")
+def get_customer_orders(
+    auth_user=Depends(get_current_user)
+):
+    current_user = identify_user(auth_user)
+
+    if current_user["account_type"] != "customer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only customer accounts can view customer orders."
+        )
+
+    try:
+        response = (
+            admin_supabase
+            .table("sales")
+            .select(
+                "id, order_number, status, payment_status, "
+                "payment_method, subtotal, discount, delivery_fee, "
+                "tax_amount, total_amount, fulfillment_method, "
+                "created_at"
+            )
+            .eq("customer_id", current_user["customer_id"])
+            .eq("sales_channel", "Online")
+            .order("created_at", desc=True)
+            .limit(50)
+            .execute()
+        )
+
+        return {
+            "message": "Order history retrieved successfully.",
+            "count": len(response.data),
+            "orders": response.data
+        }
+
+    except Exception:
+        logger.exception("Unable to retrieve customer order history.")
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to retrieve order history."
+        )
+
+
+
+@router.get("/staff/queue")
+def get_staff_order_queue(
+    status_filter: str | None = None,
+    staff=Depends(
+        require_permission("orders.fulfillment.view")
+    )
+):
+    try:
+        # 1. Retrieve online orders.
+        sales_query = (
+            admin_supabase
+            .table("sales")
+            .select(
+                "id, order_number, customer_id, status, "
+                "payment_status, payment_method, subtotal, "
+                "discount, delivery_fee, tax_amount, total_amount, "
+                "fulfillment_method, shipping_address, created_at"
+            )
+            .eq("sales_channel", "Online")
+            .order("created_at", desc=True)
+            .limit(100)
+        )
+
+        sales_response = sales_query.execute()
+        orders = sales_response.data or []
+
+        if not orders:
+            return {
+                "message": "No online orders found.",
+                "count": 0,
+                "orders": []
+            }
+
+        # 2. Retrieve fulfillment records for these orders.
+        sale_ids = [order["id"] for order in orders]
+
+        fulfillment_response = (
+            admin_supabase
+            .table("order_fulfillments")
+            .select("*")
+            .in_("sale_id", sale_ids)
+            .execute()
+        )
+
+        fulfillments_by_sale = {
+            fulfillment["sale_id"]: fulfillment
+            for fulfillment in (fulfillment_response.data or [])
+        }
+
+        # 3. Attach fulfillment information to each order.
+        for order in orders:
+            order["fulfillment"] = fulfillments_by_sale.get(
+                order["id"]
+            )
+
+        # 4. Apply optional fulfillment status filter.
+        if status_filter:
+            orders = [
+                order for order in orders
+                if order["fulfillment"]
+                and order["fulfillment"]["status"] == status_filter
+            ]
+
+        return {
+            "message": "Staff order queue retrieved successfully.",
+            "count": len(orders),
+            "orders": orders
+        }
+
+    except Exception:
+        logger.exception("Unable to retrieve staff order queue.")
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to retrieve staff order queue."
+        )
+
+
+
+@router.patch("/fulfillments/{fulfillment_id}")
+def update_staff_order_fulfillment(
+    fulfillment_id: int,
+    request: FulfillmentUpdateRequest,
+    staff=Depends(
+        require_permission("orders.fulfillment.update")
+    )
+):
+    fulfillment = update_order_fulfillment(
+        fulfillment_id=fulfillment_id,
+        action=request.action,
+        staff_id=staff["staff_id"],
+        tracking_number=request.tracking_number,
+        notes=request.notes
+    )
+
+    return {
+        "message": "Order fulfillment updated successfully.",
+        "fulfillment": fulfillment
+    }
+
+
+@router.get("/{sale_id}")
+def get_customer_order_details(
+    sale_id: int,
+    auth_user=Depends(get_current_user)
+):
+    current_user = identify_user(auth_user)
+
+    if current_user["account_type"] != "customer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only customer accounts can view customer orders."
+        )
+
+    try:
+        # 1. Retrieve the order and verify customer ownership.
+        sale_response = (
+            admin_supabase
+            .table("sales")
+            .select(
+                "id, order_number, status, payment_status, "
+                "payment_method, subtotal, discount, delivery_fee, "
+                "tax_rate, tax_amount, total_amount, "
+                "fulfillment_method, shipping_address, created_at"
+            )
+            .eq("id", sale_id)
+            .eq("customer_id", current_user["customer_id"])
+            .eq("sales_channel", "Online")
+            .maybe_single()
+            .execute()
+        )
+
+        sale = sale_response.data
+
+        if not sale:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Order not found."
+            )
+
+        # 2. Retrieve order items.
+        items_response = (
+            admin_supabase
+            .table("sale_items")
+            .select("id, variant_id, quantity, unit_price, subtotal")
+            .eq("sale_id", sale_id)
+            .execute()
+        )
+
+        items = items_response.data or []
+
+        # 3. Retrieve product variant information.
+        variant_ids = list({
+            item["variant_id"] for item in items
+        })
+
+        variants = []
+        products = {}
+
+        if variant_ids:
+            variant_response = (
+                admin_supabase
+                .table("product_variants")
+                .select("id, product_id, sku, size, color, material")
+                .in_("id", variant_ids)
+                .execute()
+            )
+
+            variants = variant_response.data or []
+
+            product_ids = list({
+                variant["product_id"] for variant in variants
+            })
+
+            if product_ids:
+                product_response = (
+                    admin_supabase
+                    .table("products")
+                    .select("id, name, image_url")
+                    .in_("id", product_ids)
+                    .execute()
+                )
+
+                products = {
+                    product["id"]: product
+                    for product in (product_response.data or [])
+                }
+
+        variants_by_id = {
+            variant["id"]: variant
+            for variant in variants
+        }
+
+        # Attach product and variant details to each order item.
+        for item in items:
+            variant = variants_by_id.get(item["variant_id"])
+
+            item["variant"] = variant
+
+            item["product"] = (
+                products.get(variant["product_id"])
+                if variant else None
+            )
+
+        # 4. Retrieve payment information.
+        payment_response = (
+            admin_supabase
+            .table("payment_transactions")
+            .select(
+                "id, payment_method, amount, status, "
+                "reference_number, expires_at, paid_at, created_at"
+            )
+            .eq("sale_id", sale_id)
+            .maybe_single()
+            .execute()
+        )
+
+        # 5. Retrieve fulfillment information.
+        fulfillment_response = (
+            admin_supabase
+            .table("order_fulfillments")
+            .select("*")
+            .eq("sale_id", sale_id)
+            .maybe_single()
+            .execute()
+        )
+
+        fulfillment = fulfillment_response.data
+
+        # 6. Retrieve fulfillment history.
+        fulfillment_history = []
+
+        if fulfillment:
+            history_response = (
+                admin_supabase
+                .table("order_fulfillment_history")
+                .select("*")
+                .eq("fulfillment_id", fulfillment["id"])
+                .order("created_at")
+                .execute()
+            )
+
+            fulfillment_history = history_response.data or []
+
+        return {
+            "message": "Order details retrieved successfully.",
+            "order": sale,
+            "items": items,
+            "payment": payment_response.data,
+            "fulfillment": fulfillment,
+            "fulfillment_history": fulfillment_history
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        logger.exception("Unable to retrieve customer order details.")
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to retrieve order details."
+        )

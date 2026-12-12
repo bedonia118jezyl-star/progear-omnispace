@@ -1,0 +1,56 @@
+from fastapi import APIRouter, Depends, Query
+
+from backend.permissions import require_permission
+from backend.schemas.inventory import StockAdjustment, StockTransfer
+from backend.services.inventory_service import (
+    get_inventory_stock,
+    adjust_stock,
+    transfer_stock,
+    get_inventory_movements
+)
+
+
+router = APIRouter(prefix="/inventory", tags=["Inventory"])
+
+
+@router.get("/stock")
+def list_inventory(
+    location_id: int | None = Query(default=None, gt=0),
+    variant_id: int | None = Query(default=None, gt=0),
+    current_user=Depends(require_permission("inventory.view"))
+):
+    return get_inventory_stock(location_id, variant_id)
+
+
+@router.post("/adjust")
+def create_stock_adjustment(
+    adjustment: StockAdjustment,
+    current_user=Depends(require_permission("inventory.adjust"))
+):
+    return adjust_stock(adjustment)
+
+
+@router.post("/transfer")
+def create_stock_transfer(
+    transfer: StockTransfer,
+    current_user=Depends(require_permission("inventory.transfer"))
+):
+    return transfer_stock(transfer)
+
+
+@router.get("/movements")
+def list_inventory_movements(
+    location_id: int | None = Query(default=None, gt=0),
+    variant_id: int | None = Query(default=None, gt=0),
+    movement_type: str | None = None,
+    limit: int = Query(default=100, ge=1, le=500),
+    current_user=Depends(
+        require_permission("inventory.movements.view")
+    )
+):
+    return get_inventory_movements(
+        location_id,
+        variant_id,
+        movement_type,
+        limit
+    )

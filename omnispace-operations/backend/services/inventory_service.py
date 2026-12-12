@@ -1,0 +1,140 @@
+import logging
+
+from fastapi import HTTPException
+from postgrest.exceptions import APIError
+
+from backend.supabase_client import admin_supabase
+from backend.schemas.inventory import StockAdjustment, StockTransfer
+
+
+logger = logging.getLogger(__name__)
+
+
+def get_inventory_stock(location_id=None, variant_id=None):
+    try:
+        query = (
+            admin_supabase.table("inventory_stock")
+            .select(
+                "*, "
+                "inventory_locations(*), "
+                "product_variants(*, products(id, name, slug))"
+            )
+        )
+
+        if location_id is not None:
+            query = query.eq("location_id", location_id)
+
+        if variant_id is not None:
+            query = query.eq("variant_id", variant_id)
+
+        response = query.order("location_id").execute()
+
+        return response.data
+
+    except Exception:
+        logger.exception("Inventory retrieval failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to retrieve inventory."
+        )
+
+
+def adjust_stock(adjustment: StockAdjustment):
+    try:
+        response = admin_supabase.rpc(
+            "adjust_inventory_stock",
+            {
+                "p_variant_id": adjustment.variant_id,
+                "p_location_id": adjustment.location_id,
+                "p_quantity_change": adjustment.quantity_change,
+                "p_movement_type": adjustment.movement_type,
+                "p_notes": adjustment.notes,
+            }
+        ).execute()
+
+        return response.data
+
+    except APIError:
+        logger.exception("Inventory adjustment failed")
+        raise HTTPException(
+            status_code=400,
+            detail="Inventory adjustment failed. Check stock and supplied values."
+        )
+
+    except Exception:
+        logger.exception("Inventory adjustment failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to adjust inventory."
+        )
+
+
+def transfer_stock(transfer: StockTransfer):
+    try:
+        response = admin_supabase.rpc(
+            "transfer_inventory_stock",
+            {
+                "p_variant_id": transfer.variant_id,
+                "p_source_location_id": transfer.source_location_id,
+                "p_destination_location_id": transfer.destination_location_id,
+                "p_quantity": transfer.quantity,
+                "p_notes": transfer.notes,
+            }
+        ).execute()
+
+        return response.data
+
+    except APIError:
+        logger.exception("Inventory transfer failed")
+        raise HTTPException(
+            status_code=400,
+            detail="Inventory transfer failed. Check stock and location values."
+        )
+
+    except Exception:
+        logger.exception("Inventory transfer failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to transfer inventory."
+        )
+
+
+def get_inventory_movements(
+    location_id=None,
+    variant_id=None,
+    movement_type=None,
+    limit=100
+):
+    try:
+        query = (
+            admin_supabase.table("inventory_movements")
+            .select(
+                "*, "
+                "inventory_locations(*), "
+                "product_variants(*, products(id, name, slug))"
+            )
+        )
+
+        if location_id is not None:
+            query = query.eq("location_id", location_id)
+
+        if variant_id is not None:
+            query = query.eq("variant_id", variant_id)
+
+        if movement_type is not None:
+            query = query.eq("movement_type", movement_type)
+
+        response = (
+            query.order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+
+        return response.data
+
+    except Exception:
+        logger.exception("Inventory movement retrieval failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to retrieve inventory movements."
+        )

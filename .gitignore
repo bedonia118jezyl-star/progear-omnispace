@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local backup files
+*.backup.*
+
+# Duplicate frontend inside backend
+/omnispace-operations/src/
