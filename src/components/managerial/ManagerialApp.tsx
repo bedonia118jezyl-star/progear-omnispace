@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import ProductsPage from "../products/ProductsPage";
 import { supabase } from "../../lib/supabase";
 import InventoryPage from "../inventory/InventoryPage";
 import POSPage from "../sales/POSPage";
 import PaymentsPage from "../payments/PaymentsPage";
 import ReturnsCancellationsPage from "../returns/ReturnsCancellationsPage";
+import SuppliersPurchasingPage from "../purchasing/SuppliersPurchasingPage";
+import OnlineOrdersPage from "../orders/OnlineOrdersPage";
+import CustomersPage from "../customers/CustomersPage";
 
 type IconName =
   | "dashboard" | "products" | "inventory" | "purchasing" | "sales"
@@ -56,8 +59,7 @@ const navigation: { heading: string; items: { label: string; icon: IconName }[] 
       { label: "Inventory", icon: "inventory" },
       { label: "Suppliers & Purchasing", icon: "purchasing" },
       { label: "Sales & POS", icon: "sales" },
-      { label: "Online Orders", icon: "orders" },
-      { label: "Fulfillment", icon: "fulfillment" },
+      { label: "Online Orders & Fulfillment", icon: "orders" },
       { label: "Payments & Refunds", icon: "payments" },
       { label: "Returns & Cancellations", icon: "returns" },
     ]
@@ -78,14 +80,13 @@ const navigationPermissions: Record<string, string[]> = {
   Inventory: ["inventory.view"],
   "Suppliers & Purchasing": ["suppliers.view", "purchases.view"],
   "Sales & POS": ["sales.view"],
-  "Online Orders": ["orders.fulfillment.view"],
-  Fulfillment: ["orders.fulfillment.view"],
+  "Online Orders & Fulfillment": ["orders.fulfillment.view"],
   "Payments & Refunds": ["payments.collect", "returns.view"],
   "Returns & Cancellations": [
     "returns.view",
     "orders.cancellations.view",
   ],
-  Customers: ["customers.view"],
+  "Customers": ["customers.view"],
   "Staff & Permissions": ["staff.view"],
   "Reports & Analytics": [
     "reports.dashboard.view",
@@ -114,11 +115,10 @@ const pageDescriptions: Record<string, string> = {
   Inventory: "Monitor stock levels, adjustments, transfers, and movement history.",
   "Suppliers & Purchasing": "Manage suppliers, purchase orders, and receiving.",
   "Sales & POS": "Review in-store sales and point-of-sale transactions.",
-  "Online Orders": "Review customer orders placed through the online storefront.",
-  Fulfillment: "Manage order preparation, dispatch, and delivery progress.",
+  "Online Orders": "Manage incoming online orders and their fulfillment process.",
   "Payments & Refunds": "Review payment collection, payment status, and refunds.",
   "Returns & Cancellations": "Process customer return and cancellation requests.",
-  Customers: "View and manage ProGear customer records.",
+  "Customers": "Manage customer profiles, contact information, and purchase history.",
   "Staff & Permissions": "Manage staff accounts, roles, and access permissions.",
   "Reports & Analytics": "Review sales, inventory, purchasing, and business performance.",
   Settings: "Configure ProGear workspace preferences.",
@@ -179,81 +179,513 @@ function Sidebar({
   );
 }
 
-function MetricCard({ label, icon, helper }: { label: string; icon: IconName; helper: string }) {
+
+type DashboardSale = {
+  id: number;
+  sale_id: number;
+  amount: number | string;
+  paid_at: string | null;
+  created_at: string;
+  refunded_amount?: number | string;
+  order?: {
+    id: number;
+    order_number?: string;
+    status?: string;
+    payment_status?: string;
+    total_amount?: number | string;
+    created_at?: string;
+  } | null;
+};
+
+type DashboardStock = {
+  quantity_on_hand?: number;
+  quantity_reserved?: number;
+  product_variants?: {
+    id?: number;
+    sku?: string;
+    products?: { id?: number; name?: string };
+  } | null;
+};
+
+type DashboardData = {
+  products: number;
+  outOfStock: number;
+  sales: DashboardSale[];
+  salesAccess: boolean;
+};
+
+function MetricCard({
+  label,
+  icon,
+  helper,
+  value,
+  loading,
+}: {
+  label: string;
+  icon: IconName;
+  helper: string;
+  value: string;
+  loading: boolean;
+}) {
   return (
     <article className="metric-card">
-      <div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon name={icon} /></span></div>
-      <div className="metric-value">—</div>
+      <div className="metric-top">
+        <span>{label}</span>
+        <span className="metric-icon"><Icon name={icon} /></span>
+      </div>
+      <div className="metric-value">{loading ? "..." : value}</div>
       <div className="metric-helper">{helper}</div>
-      <div className="metric-status"><span className="status-dot" /> Awaiting live data connection</div>
+      <div className="metric-status">
+        <span className="status-dot" />
+        {loading ? "Loading data..." : "Database data"}
+      </div>
     </article>
   );
 }
 
 function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
+  const [data, setData] = useState<DashboardData>({
+    products: 0,
+    outOfStock: 0,
+    sales: [],
+    salesAccess: false,
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadDashboard() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const {
+          data: { session },
+          error: sessionError,
+        } = await supabase.auth.getSession();
+
+        if (sessionError) throw sessionError;
+        if (!session?.access_token) {
+          throw new Error("Your session has expired. Please sign in again.");
+        }
+
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+        if (!apiUrl) {
+          throw new Error("The backend API URL is not configured.");
+        }
+
+        const headers = {
+          Authorization: `Bearer ${session.access_token}`,
+        };
+
+        const [productsResponse, stockResponse, paymentsResponse] =
+          await Promise.all([
+            fetch(`${apiUrl}/products/`, { headers }),
+            fetch(`${apiUrl}/inventory/stock`, { headers }),
+            fetch(`${apiUrl}/payments/staff/transactions?limit=200`, {
+              headers,
+            }),
+          ]);
+
+        if (!productsResponse.ok) {
+          throw new Error(
+            `Products request failed (${productsResponse.status}).`
+          );
+        }
+
+        if (!stockResponse.ok) {
+          throw new Error(
+            `Inventory request failed (${stockResponse.status}).`
+          );
+        }
+
+        const productsData = await productsResponse.json();
+        const stockData: DashboardStock[] = await stockResponse.json();
+
+        const products = Array.isArray(productsData)
+          ? productsData
+          : productsData.products ?? [];
+
+        const stock = Array.isArray(stockData)
+          ? stockData
+          : [];
+
+        const outOfStock = stock.filter((item) => {
+          const available =
+            Number(item.quantity_on_hand ?? 0) -
+            Number(item.quantity_reserved ?? 0);
+
+          return available <= 0;
+        }).length;
+
+        let sales: DashboardSale[] = [];
+        let salesAccess = false;
+
+        if (paymentsResponse.ok) {
+          const paymentsData = await paymentsResponse.json();
+          sales = Array.isArray(paymentsData.transactions)
+            ? paymentsData.transactions
+            : [];
+          salesAccess = true;
+        } else if (
+          paymentsResponse.status !== 403 &&
+          paymentsResponse.status !== 401
+        ) {
+          throw new Error(
+            `Sales request failed (${paymentsResponse.status}).`
+          );
+        }
+
+        if (!cancelled) {
+          setData({
+            products: products.length,
+            outOfStock,
+            sales,
+            salesAccess,
+          });
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load dashboard data."
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    loadDashboard();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const paidSales = data.sales.filter(
+    (sale) => sale.paid_at && sale.order
+  );
+
+  const uniqueSales = Array.from(
+    new Map(paidSales.map((sale) => [sale.sale_id, sale])).values()
+  );
+
+  const totalSales = uniqueSales.reduce((total, sale) => {
+    const saleAmount = Number(
+      sale.order?.total_amount ?? sale.amount ?? 0
+    );
+    const refunded = Number(sale.refunded_amount ?? 0);
+
+    return total + Math.max(0, saleAmount - refunded);
+  }, 0);
+
+  const weeklySales = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() - (6 - index));
+
+    const daySales = uniqueSales.filter((sale) => {
+      const saleDate = new Date(
+        sale.order?.created_at ?? sale.created_at
+      );
+      return saleDate.toDateString() === date.toDateString();
+    });
+
+    const amount = daySales.reduce((sum, sale) => {
+      const saleAmount = Number(
+        sale.order?.total_amount ?? sale.amount ?? 0
+      );
+      return sum + Math.max(
+        0,
+        saleAmount - Number(sale.refunded_amount ?? 0)
+      );
+    }, 0);
+
+    return {
+      label: date.toLocaleDateString("en-PH", { weekday: "short" }),
+      amount,
+    };
+  });
+
+  const maxDailySales = Math.max(
+    ...weeklySales.map((day) => day.amount),
+    1
+  );
+
+  const recentSales = [...data.sales]
+    .sort((a, b) => {
+      const dateA = new Date(
+        a.order?.created_at ?? a.created_at
+      ).getTime();
+      const dateB = new Date(
+        b.order?.created_at ?? b.created_at
+      ).getTime();
+      return dateB - dateA;
+    })
+    .slice(0, 5);
+
   return (
     <div className="dashboard-content">
       <div className="welcome-row">
         <div>
           <div className="eyebrow">WORKSPACE OVERVIEW</div>
           <h2>Dashboard</h2>
-          <p className="page-subtitle">A live overview of ProGear operations will appear here once connected.</p>
+          <p className="page-subtitle">
+            Overview of recorded ProGear operations.
+          </p>
         </div>
-        <div className="date-chip"><Icon name="calendar" size={16} /> <span>Live reporting period</span></div>
+        <div className="date-chip">
+          <Icon name="calendar" size={16} />
+          <span>Last 7 days</span>
+        </div>
       </div>
 
+      {error && (
+        <div className="module-notice" role="alert">
+          {error}
+        </div>
+      )}
+
       <div className="metrics-grid">
-        <MetricCard label="TOTAL SALES" icon="sales" helper="Sales within selected period" />
-        <MetricCard label="SALES TRANSACTIONS" icon="orders" helper="Completed and recorded sales" />
-        <MetricCard label="ACTIVE PRODUCTS" icon="products" helper="Currently active catalog items" />
-        <MetricCard label="LOW STOCK ITEMS" icon="inventory" helper="Items at or below reorder level" />
+        <MetricCard
+          label="NET SALES"
+          icon="sales"
+          helper="Paid sales less recorded refunds"
+          value={
+            data.salesAccess
+              ? `₱${totalSales.toLocaleString("en-PH", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}`
+              : "Restricted"
+          }
+          loading={loading}
+        />
+        <MetricCard
+          label="SALES TRANSACTIONS"
+          icon="orders"
+          helper="Unique sales with recorded payment"
+          value={
+            data.salesAccess
+              ? uniqueSales.length.toLocaleString("en-PH")
+              : "Restricted"
+          }
+          loading={loading}
+        />
+        <MetricCard
+          label="ACTIVE PRODUCTS"
+          icon="products"
+          helper="Products in the active catalog"
+          value={data.products.toLocaleString("en-PH")}
+          loading={loading}
+        />
+        <MetricCard
+          label="OUT-OF-STOCK VARIANTS"
+          icon="inventory"
+          helper="Variants with no available stock"
+          value={data.outOfStock.toLocaleString("en-PH")}
+          loading={loading}
+        />
       </div>
 
       <div className="dashboard-grid">
         <section className="panel sales-panel">
           <div className="panel-heading">
-            <div><h3>Sales performance</h3><p>Sales totals and trends over time</p></div>
-            <span className="panel-tag">DATA CONNECTION PENDING</span>
+            <div>
+              <h3>Sales performance</h3>
+              <p>Recorded paid sales over the last 7 days</p>
+            </div>
+            <span className="panel-tag">
+              {data.salesAccess ? "LIVE DATA" : "RESTRICTED"}
+            </span>
           </div>
-          <div className="chart-empty">
-            <div className="chart-empty-icon"><Icon name="reports" size={25} /></div>
-            <strong>No sales data to display yet</strong>
-            <p>This chart will use recorded ProGear sales from the database.</p>
-          </div>
+
+          {!data.salesAccess ? (
+            <div className="chart-empty">
+              <strong>Sales data is restricted</strong>
+              <p>Your account does not have permission to view payment records.</p>
+            </div>
+          ) : (
+            <div className="chart-empty">
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "flex-end",
+                  justifyContent: "space-around",
+                  gap: "12px",
+                  height: "180px",
+                  width: "100%",
+                  padding: "12px 4px",
+                }}
+              >
+                {weeklySales.map((day) => (
+                  <div
+                    key={day.label}
+                    style={{
+                      flex: 1,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "flex-end",
+                      height: "100%",
+                      gap: "8px",
+                    }}
+                  >
+                    <div
+                      title={`₱${day.amount.toLocaleString("en-PH")}`}
+                      style={{
+                        width: "100%",
+                        maxWidth: "42px",
+                        height: `${Math.max(
+                          4,
+                          (day.amount / maxDailySales) * 130
+                        )}px`,
+                        background: "var(--primary, #2563eb)",
+                        borderRadius: "6px 6px 0 0",
+                      }}
+                    />
+                    <small>{day.label}</small>
+                  </div>
+                ))}
+              </div>
+              <p>
+                Net sales are calculated from paid sales less recorded refunds.
+              </p>
+            </div>
+          )}
         </section>
+
         <section className="panel alerts-panel">
           <div className="panel-heading">
-            <div><h3>Inventory attention</h3><p>Stock that may need action</p></div>
-            <button className="text-link" onClick={() => onNavigate("Inventory")}>View inventory <Icon name="arrow" size={14} /></button>
+            <div>
+              <h3>Inventory attention</h3>
+              <p>Variants with no available stock</p>
+            </div>
+            <button
+              className="text-link"
+              onClick={() => onNavigate("Inventory")}
+            >
+              View inventory <Icon name="arrow" size={14} />
+            </button>
           </div>
+
           <div className="empty-state compact-empty">
-            <div className="empty-icon"><Icon name="inventory" size={21} /></div>
-            <strong>Inventory alerts will appear here</strong>
-            <p>Low-stock and out-of-stock items will be listed after API integration.</p>
+            <div className="empty-icon">
+              <Icon name="inventory" size={21} />
+            </div>
+            <strong>
+              {loading
+                ? "Loading inventory..."
+                : `${data.outOfStock.toLocaleString("en-PH")} out-of-stock variants`}
+            </strong>
+            <p>
+              Based on on-hand stock minus reserved stock.
+            </p>
           </div>
         </section>
       </div>
 
       <section className="panel activity-panel">
         <div className="panel-heading">
-          <div><h3>Recent transactions</h3><p>Latest sales recorded by ProGear</p></div>
-          <button className="text-link" onClick={() => onNavigate("Sales & POS")}>View sales <Icon name="arrow" size={14} /></button>
+          <div>
+            <h3>Recent transactions</h3>
+            <p>Latest recorded payment transactions</p>
+          </div>
+          <button
+            className="text-link"
+            onClick={() => onNavigate("Sales & POS")}
+          >
+            View sales <Icon name="arrow" size={14} />
+          </button>
         </div>
-        <div className="table-empty">
-          <div className="empty-icon"><Icon name="sales" size={21} /></div>
-          <div><strong>No transactions loaded</strong><p>Recent transactions will appear here when the sales API is connected.</p></div>
-        </div>
+
+        {!data.salesAccess ? (
+          <div className="table-empty">
+            <div>
+              <strong>Transaction data is restricted</strong>
+              <p>Your account does not have permission to view payment records.</p>
+            </div>
+          </div>
+        ) : recentSales.length === 0 ? (
+          <div className="table-empty">
+            <div>
+              <strong>
+                {loading ? "Loading transactions..." : "No transactions found"}
+              </strong>
+              <p>Recorded transactions will appear here.</p>
+            </div>
+          </div>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr>
+                  <th style={{ textAlign: "left", padding: "12px" }}>Order</th>
+                  <th style={{ textAlign: "left", padding: "12px" }}>Date</th>
+                  <th style={{ textAlign: "left", padding: "12px" }}>Status</th>
+                  <th style={{ textAlign: "right", padding: "12px" }}>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentSales.map((sale) => (
+                  <tr key={sale.id}>
+                    <td style={{ padding: "12px" }}>
+                      {sale.order?.order_number ?? `Sale #${sale.sale_id}`}
+                    </td>
+                    <td style={{ padding: "12px" }}>
+                      {new Date(
+                        sale.order?.created_at ?? sale.created_at
+                      ).toLocaleDateString("en-PH")}
+                    </td>
+                    <td style={{ padding: "12px" }}>
+                      {sale.order?.payment_status ?? "Recorded"}
+                    </td>
+                    <td style={{ padding: "12px", textAlign: "right" }}>
+                      ₱{Number(
+                        sale.order?.total_amount ?? sale.amount ?? 0
+                      ).toLocaleString("en-PH", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <div className="quick-links">
-        <button onClick={() => onNavigate("Products")}><span className="quick-icon"><Icon name="plus" /></span><span><strong>Products</strong><small>Manage catalog items</small></span><Icon name="arrow" size={16} /></button>
-        <button onClick={() => onNavigate("Inventory")}><span className="quick-icon"><Icon name="inventory" /></span><span><strong>Inventory</strong><small>Review stock levels</small></span><Icon name="arrow" size={16} /></button>
-        <button onClick={() => onNavigate("Online Orders")}><span className="quick-icon"><Icon name="orders" /></span><span><strong>Online orders</strong><small>Review customer orders</small></span><Icon name="arrow" size={16} /></button>
-        <button onClick={() => onNavigate("Reports & Analytics")}><span className="quick-icon"><Icon name="reports" /></span><span><strong>Reports</strong><small>View business reports</small></span><Icon name="arrow" size={16} /></button>
+        <button onClick={() => onNavigate("Products")}>
+          <span className="quick-icon"><Icon name="plus" /></span>
+          <span><strong>Products</strong><small>Manage catalog items</small></span>
+          <Icon name="arrow" size={16} />
+        </button>
+        <button onClick={() => onNavigate("Inventory")}>
+          <span className="quick-icon"><Icon name="inventory" /></span>
+          <span><strong>Inventory</strong><small>Review stock levels</small></span>
+          <Icon name="arrow" size={16} />
+        </button>
+        <button onClick={() => onNavigate("Online Orders & Fullfillment")}>
+          <span className="quick-icon"><Icon name="orders" /></span>
+          <span><strong>Online orders</strong><small>Review customer orders</small></span>
+          <Icon name="arrow" size={16} />
+        </button>
+        <button onClick={() => onNavigate("Reports & Analytics")}>
+          <span className="quick-icon"><Icon name="reports" /></span>
+          <span><strong>Reports</strong><small>View business reports</small></span>
+          <Icon name="arrow" size={16} />
+        </button>
       </div>
     </div>
   );
 }
+
 
 function ModulePlaceholder({ page }: { page: string }) {
   return (
@@ -364,6 +796,12 @@ export default function ManagerialApp({
             <PaymentsPage />
           ) : activePage === "Returns & Cancellations" ? (
             <ReturnsCancellationsPage permissions={staffUser.permissions} />
+          ) : activePage === "Suppliers & Purchasing" ? (
+            <SuppliersPurchasingPage permissions={staffUser.permissions} />
+          ) : activePage === "Online Orders & Fulfillment" ? (
+            <OnlineOrdersPage permissions={staffUser.permissions} />
+          ) : activePage === "Customers" ? (
+            <CustomersPage permissions={staffUser.permissions} />
           ) : (
             <ModulePlaceholder page={activePage} />
           )}
