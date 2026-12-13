@@ -22,6 +22,8 @@ from backend.routers.cancellations import router as cancellations_router
 from fastapi.middleware.cors import CORSMiddleware
 from backend.routers.auth import router as auth_router
 from backend.routers.customers import router as customers_router
+from backend.routers.staff import router as staff_router
+from backend.routers import reports
 
 
 @asynccontextmanager
@@ -80,6 +82,8 @@ app.include_router(orders_router)
 app.include_router(cancellations_router)
 app.include_router(auth_router)
 app.include_router(customers_router)
+app.include_router(staff_router)
+app.include_router(reports.router)
 
 
 @app.get("/")
