@@ -10,6 +10,8 @@ import ReturnsCancellationsPage from "../returns/ReturnsCancellationsPage";
 import SuppliersPurchasingPage from "../purchasing/SuppliersPurchasingPage";
 import OnlineOrdersPage from "../orders/OnlineOrdersPage";
 import CustomersPage from "../customers/CustomersPage";
+import StaffPage from "../staff/StaffPage";
+import ReportsPage from "../reports/ReportsPage";
 
 type IconName =
   | "dashboard" | "products" | "inventory" | "purchasing" | "sales"
@@ -671,7 +673,7 @@ function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
           <span><strong>Inventory</strong><small>Review stock levels</small></span>
           <Icon name="arrow" size={16} />
         </button>
-        <button onClick={() => onNavigate("Online Orders & Fullfillment")}>
+        <button onClick={() => onNavigate("Online Orders & Fulfillment")}>
           <span className="quick-icon"><Icon name="orders" /></span>
           <span><strong>Online orders</strong><small>Review customer orders</small></span>
           <Icon name="arrow" size={16} />
@@ -802,6 +804,10 @@ export default function ManagerialApp({
             <OnlineOrdersPage permissions={staffUser.permissions} />
           ) : activePage === "Customers" ? (
             <CustomersPage permissions={staffUser.permissions} />
+          ) : activePage === "Staff & Permissions" ? (
+            <StaffPage permissions={staffUser.permissions} />
+          ) : activePage === "Reports & Analytics" ? (
+            <ReportsPage />
           ) : (
             <ModulePlaceholder page={activePage} />
           )}
