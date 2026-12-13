@@ -11,6 +11,7 @@ from backend.auth import get_current_user
 from backend.user_service import identify_user
 from backend.supabase_client import admin_supabase
 from backend.permissions import require_permission
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 
 logger = logging.getLogger(__name__)
@@ -71,72 +72,81 @@ def get_customer_orders(
 
 
 
+
 @router.get("/staff/queue")
 def get_staff_order_queue(
     status_filter: str | None = None,
+    offset: int = Query(default=0, ge=0),
+    page_size: int = Query(default=50, ge=1, le=100),
     staff=Depends(
         require_permission("orders.fulfillment.view")
     )
 ):
     try:
-        # 1. Retrieve online orders.
-        sales_query = (
-            admin_supabase
-            .table("sales")
-            .select(
+        # Filter fulfillment status in the database before pagination.
+        if status_filter:
+            fulfillment_select = (
                 "id, order_number, customer_id, status, "
                 "payment_status, payment_method, subtotal, "
                 "discount, delivery_fee, tax_amount, total_amount, "
-                "fulfillment_method, shipping_address, created_at"
+                "fulfillment_method, shipping_address, created_at, "
+                "fulfillment:order_fulfillments!inner(*)"
             )
+        else:
+            fulfillment_select = (
+                "id, order_number, customer_id, status, "
+                "payment_status, payment_method, subtotal, "
+                "discount, delivery_fee, tax_amount, total_amount, "
+                "fulfillment_method, shipping_address, created_at, "
+                "fulfillment:order_fulfillments(*)"
+            )
+
+        query = (
+            admin_supabase
+            .table("sales")
+            .select(fulfillment_select, count="exact")
             .eq("sales_channel", "Online")
             .order("created_at", desc=True)
-            .limit(100)
         )
 
-        sales_response = sales_query.execute()
-        orders = sales_response.data or []
+        if status_filter:
+            query = query.eq(
+                "fulfillment.status",
+                status_filter
+            )
 
-        if not orders:
-            return {
-                "message": "No online orders found.",
-                "count": 0,
-                "orders": []
-            }
-
-        # 2. Retrieve fulfillment records for these orders.
-        sale_ids = [order["id"] for order in orders]
-
-        fulfillment_response = (
-            admin_supabase
-            .table("order_fulfillments")
-            .select("*")
-            .in_("sale_id", sale_ids)
+        response = (
+            query
+            .range(offset, offset + page_size - 1)
             .execute()
         )
 
-        fulfillments_by_sale = {
-            fulfillment["sale_id"]: fulfillment
-            for fulfillment in (fulfillment_response.data or [])
-        }
+        orders = response.data or []
 
-        # 3. Attach fulfillment information to each order.
+        # Preserve the existing response shape.
         for order in orders:
-            order["fulfillment"] = fulfillments_by_sale.get(
-                order["id"]
-            )
+            fulfillment = order.get("fulfillment")
 
-        # 4. Apply optional fulfillment status filter.
-        if status_filter:
-            orders = [
-                order for order in orders
-                if order["fulfillment"]
-                and order["fulfillment"]["status"] == status_filter
-            ]
+            if isinstance(fulfillment, list):
+                fulfillment = (
+                    fulfillment[0] if fulfillment else None
+                )
+
+            order["fulfillment"] = fulfillment
+
+        total_count = (
+            response.count
+            if response.count is not None
+            else len(orders)
+        )
 
         return {
             "message": "Staff order queue retrieved successfully.",
             "count": len(orders),
+            "total_count": total_count,
+            "offset": offset,
+            "page_size": page_size,
+            "has_more": offset + len(orders) < total_count,
             "orders": orders
         }
 
@@ -147,6 +157,7 @@ def get_staff_order_queue(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unable to retrieve staff order queue."
         )
+
 
 
 

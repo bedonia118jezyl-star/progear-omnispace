@@ -39,7 +39,7 @@ def get_inventory_stock(location_id=None, variant_id=None):
         )
 
 
-def adjust_stock(adjustment: StockAdjustment):
+def adjust_stock(adjustment: StockAdjustment, staff_id: int):
     try:
         response = admin_supabase.rpc(
             "adjust_inventory_stock",
@@ -47,6 +47,7 @@ def adjust_stock(adjustment: StockAdjustment):
                 "p_variant_id": adjustment.variant_id,
                 "p_location_id": adjustment.location_id,
                 "p_quantity_change": adjustment.quantity_change,
+                "p_staff_id": staff_id,
                 "p_movement_type": adjustment.movement_type,
                 "p_notes": adjustment.notes,
             }
@@ -69,7 +70,7 @@ def adjust_stock(adjustment: StockAdjustment):
         )
 
 
-def transfer_stock(transfer: StockTransfer):
+def transfer_stock(transfer: StockTransfer, staff_id: int):
     try:
         response = admin_supabase.rpc(
             "transfer_inventory_stock",
@@ -78,6 +79,7 @@ def transfer_stock(transfer: StockTransfer):
                 "p_source_location_id": transfer.source_location_id,
                 "p_destination_location_id": transfer.destination_location_id,
                 "p_quantity": transfer.quantity,
+                "p_staff_id": staff_id,
                 "p_notes": transfer.notes,
             }
         ).execute()

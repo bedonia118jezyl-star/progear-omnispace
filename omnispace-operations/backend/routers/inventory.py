@@ -44,7 +44,7 @@ def create_stock_adjustment(
     adjustment: StockAdjustment,
     current_user=Depends(require_permission("inventory.adjust"))
 ):
-    return adjust_stock(adjustment)
+    return adjust_stock(adjustment, current_user["staff_id"])
 
 
 @router.post("/transfer")
@@ -52,7 +52,7 @@ def create_stock_transfer(
     transfer: StockTransfer,
     current_user=Depends(require_permission("inventory.transfer"))
 ):
-    return transfer_stock(transfer)
+    return transfer_stock(transfer, current_user["staff_id"])
 
 
 @router.get("/movements")

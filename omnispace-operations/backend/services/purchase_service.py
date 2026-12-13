@@ -55,7 +55,7 @@ def get_purchase(purchase_id: int):
         )
 
 
-def create_purchase(purchase: PurchaseCreate):
+def create_purchase(purchase: PurchaseCreate, staff_id: int):
     try:
         data = purchase.model_dump(mode="python")
 
@@ -74,6 +74,7 @@ def create_purchase(purchase: PurchaseCreate):
                 "p_purchase_date": data["purchase_date"],
                 "p_notes": data["notes"],
                 "p_items": data["items"],
+                "p_staff_id": staff_id,
             }
         ).execute()
 
@@ -90,7 +91,7 @@ def create_purchase(purchase: PurchaseCreate):
         raise HTTPException(500, "Unable to create purchase.")
 
 
-def update_purchase(purchase_id: int, purchase: PurchaseUpdate):
+def update_purchase(purchase_id: int, purchase: PurchaseUpdate, staff_id: int):
     try:
         current = get_purchase(purchase_id)
 
@@ -122,6 +123,7 @@ def update_purchase(purchase_id: int, purchase: PurchaseUpdate):
                 ),
                 "p_notes": changes.get("notes", current["notes"]),
                 "p_items": items,
+                "p_staff_id": staff_id,
             }
         ).execute()
 
@@ -140,7 +142,7 @@ def update_purchase(purchase_id: int, purchase: PurchaseUpdate):
         raise HTTPException(500, "Unable to update purchase.")
 
 
-def change_purchase_status(purchase_id: int, action: str):
+def change_purchase_status(purchase_id: int, action: str, staff_id: int):
     functions = {
         "submit": "submit_purchase",
         "cancel": "cancel_purchase"
@@ -152,7 +154,10 @@ def change_purchase_status(purchase_id: int, action: str):
     try:
         response = admin_supabase.rpc(
             functions[action],
-            {"p_purchase_id": purchase_id}
+            {
+                "p_purchase_id": purchase_id,
+                "p_staff_id": staff_id,
+            }
         ).execute()
 
         return {
