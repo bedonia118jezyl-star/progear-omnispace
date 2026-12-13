@@ -11,6 +11,37 @@ from backend.schemas.product_import import ProductBulkImport
 logger = logging.getLogger(__name__)
 
 
+def attach_product_rating_summaries(products: list):
+    if not products:
+        return products
+
+    rating_data = {}
+
+    for product in products:
+        response = (
+            admin_supabase.table("product_reviews")
+            .select("rating")
+            .eq("product_id", product["id"])
+            .eq("status", "Approved")
+            .execute()
+        )
+
+        ratings = [item["rating"] for item in response.data]
+
+        rating_data[product["id"]] = {
+            "average_rating": (
+                round(sum(ratings) / len(ratings), 2)
+                if ratings else 0
+            ),
+            "total_reviews": len(ratings),
+        }
+
+    for product in products:
+        product.update(rating_data[product["id"]])
+
+    return products
+
+
 def get_active_products(
     department_id=None,
     classification_id=None,
@@ -199,7 +230,18 @@ def get_active_product(product_id: int):
                 detail="Product not found."
             )
 
-        return response.data[0]
+        product = response.data[0]
+
+        product = attach_product_rating_summaries([product])[0]
+        logger.info(
+            "Product %s ratings: average=%s, reviews=%s",
+            product["id"],
+            product["average_rating"],
+            product["total_reviews"],
+        )
+        return product
+
+        return attach_product_rating_summaries([product])[0]
 
     except HTTPException:
         raise

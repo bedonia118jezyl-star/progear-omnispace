@@ -24,6 +24,9 @@ from backend.routers.auth import router as auth_router
 from backend.routers.customers import router as customers_router
 from backend.routers.staff import router as staff_router
 from backend.routers import reports
+from backend.routers import wishlist
+from backend.routers import reviews
+from backend.routers import loyalty
 
 
 @asynccontextmanager
@@ -84,6 +87,9 @@ app.include_router(auth_router)
 app.include_router(customers_router)
 app.include_router(staff_router)
 app.include_router(reports.router)
+app.include_router(wishlist.router)
+app.include_router(reviews.router)
+app.include_router(loyalty.router)
 
 
 @app.get("/")

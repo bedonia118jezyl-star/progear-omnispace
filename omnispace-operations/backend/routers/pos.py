@@ -11,7 +11,7 @@ router = APIRouter(prefix="/pos", tags=["POS"])
 def retrieve_pos_catalog(
     current_user=Depends(require_permission("sales.create")),
 ):
-    return get_pos_catalog()
+    return get_pos_catalog(current_user["staff_id"])
 
 
 @router.post("/sales")
