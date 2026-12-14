@@ -7,8 +7,8 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "ProGear PH | Management",
-  description: "ProGear PH Sports Center management workspace.",
+  title: "ProGear PH | Sports Center",
+  description: "Shop sports equipment, apparel, footwear, and training essentials at ProGear PH Sports Center.",
 };
 
 export default function RootLayout({

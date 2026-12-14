@@ -237,11 +237,13 @@ export default function ProductsPage({
     }, []);
 
     useEffect(() => {
-        loadFilterOptions();
+        const timer = window.setTimeout(() => void loadFilterOptions(), 0);
+        return () => window.clearTimeout(timer);
     }, [loadFilterOptions]);
 
     useEffect(() => {
-        loadProducts();
+        const timer = window.setTimeout(() => void loadProducts(), 0);
+        return () => window.clearTimeout(timer);
     }, [loadProducts]);
 
     function handleSearch(event: React.FormEvent<HTMLFormElement>) {
@@ -642,7 +644,7 @@ export default function ProductsPage({
                                 <label className="space-y-1 text-sm font-medium">Department<select required value={draft.department_id} onChange={e => setDraft({ ...draft, department_id: e.target.value })} className="w-full rounded-lg border px-3 py-2"><option value="">Select department</option>{departments.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
                                 <label className="space-y-1 text-sm font-medium">Brand<select value={draft.brand_id} onChange={e => setDraft({ ...draft, brand_id: e.target.value })} className="w-full rounded-lg border px-3 py-2"><option value="">No brand</option>{brands.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
                                 <label className="space-y-1 text-sm font-medium sm:col-span-2">Image URL <span className="font-normal text-slate-500">(optional)</span><input type="url" value={draft.image_url} onChange={e => setDraft({ ...draft, image_url: e.target.value })} className="w-full rounded-lg border px-3 py-2"/></label>
-                                <label className="space-y-1 text-sm font-medium sm:col-span-2">Description<textarea value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} rows={3} className="w-full rounded-lg border px-3 py-2"/></label>
+                                <label className="space-y-1 text-sm font-medium sm:col-span-2">Product description<textarea value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} rows={4} placeholder="Describe what this product is for, confirmed materials or construction, fit, and useful care or usage details." className="w-full rounded-lg border px-3 py-2"/><span className="block text-xs font-normal leading-5 text-slate-500">Use facts confirmed by the supplier or product packaging. Mention intended activity, fit, materials, and what is included; avoid unsupported performance or safety claims.</span></label>
                             </div>
                             <fieldset className="space-y-2"><legend className="text-sm font-semibold">Target audiences <span className="font-normal text-slate-500">(select at least one)</span></legend><div className="flex flex-wrap gap-3">{AUDIENCES.map(value => <label key={value} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.audiences.includes(value)} onChange={e => setDraft({ ...draft, audiences: e.target.checked ? [...draft.audiences, value] : draft.audiences.filter(item => item !== value) })}/>{value}</label>)}</div></fieldset>
                             <fieldset className="space-y-2"><legend className="text-sm font-semibold">Sport activities <span className="font-normal text-slate-500">(select at least one)</span></legend><div className="grid gap-2 sm:grid-cols-2">{activities.map(item => <label key={item.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.activity_ids.includes(item.id)} onChange={e => setDraft({ ...draft, activity_ids: e.target.checked ? [...draft.activity_ids, item.id] : draft.activity_ids.filter(id => id !== item.id) })}/>{item.name}</label>)}</div></fieldset>
