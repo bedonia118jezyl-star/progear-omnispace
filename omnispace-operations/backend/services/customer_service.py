@@ -130,6 +130,51 @@ def update_customer(customer_id: int, customer_data: dict):
         ) from error
 
 
+def get_customer_profile(customer_id: int):
+    """Return only fields intended for the signed-in customer's profile."""
+    try:
+        result = (
+            admin_supabase.table("customers")
+            .select("id, full_name, email, phone, address, created_at")
+            .eq("id", customer_id)
+            .maybe_single()
+            .execute()
+        )
+        if not result.data:
+            raise HTTPException(status_code=404, detail="Customer profile not found.")
+        return result.data
+    except HTTPException:
+        raise
+    except APIError as error:
+        logger.exception("Failed to retrieve customer profile")
+        raise HTTPException(status_code=500, detail="Failed to retrieve customer profile.") from error
+
+
+def update_customer_profile(customer_id: int, profile_data: dict):
+    """Update only customer-editable profile fields; identity and email are immutable here."""
+    updates = {key: value for key, value in profile_data.items()
+               if key in {"full_name", "phone", "address"}}
+    if "full_name" in updates and updates["full_name"] is None:
+        raise HTTPException(status_code=422, detail="Full name cannot be empty.")
+    if not updates:
+        raise HTTPException(status_code=400, detail="No profile information was provided.")
+    try:
+        result = (
+            admin_supabase.table("customers")
+            .update(updates)
+            .eq("id", customer_id)
+            .execute()
+        )
+        if not result.data:
+            raise HTTPException(status_code=404, detail="Customer profile not found.")
+        return get_customer_profile(customer_id)
+    except HTTPException:
+        raise
+    except APIError as error:
+        logger.exception("Failed to update customer profile")
+        raise HTTPException(status_code=400, detail="Failed to update customer profile.") from error
+
+
 def get_customer_history(customer_id: int):
     try:
         get_customer(customer_id)

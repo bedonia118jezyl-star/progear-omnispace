@@ -517,8 +517,8 @@ BEGIN
         v_discount_amount := LEAST(v_discount_amount, v_eligible_subtotal);
     END IF;
 
-    -- Prices and delivery fee are tax-inclusive. Discount reduces the taxable
-    -- amount; delivery fee remains included in the final taxable total.
+    -- Product prices and delivery fee are tax-exclusive. Apply discounts
+    -- before tax, then add tax to calculate the payable total.
     v_total_amount := ROUND(v_subtotal - v_discount_amount + v_delivery_fee, 2);
     IF v_total_amount < 0 THEN
         RAISE EXCEPTION 'Invalid order total.';
@@ -528,7 +528,8 @@ BEGIN
         RAISE EXCEPTION 'A zero-balance order must be fully covered by a discount.';
     END IF;
 
-    v_tax_amount := ROUND(v_total_amount * v_tax_rate / (1 + v_tax_rate), 2);
+    v_tax_amount := ROUND(v_total_amount * v_tax_rate, 2);
+    v_total_amount := v_total_amount + v_tax_amount;
 
     CASE p_payment_method
         WHEN 'E-wallet' THEN v_payment_expires_at := now() + interval '30 minutes';
@@ -608,13 +609,60 @@ BEGIN
                SUM((e.value->>'quantity')::bigint)::integer AS quantity
         FROM jsonb_array_elements(p_items) AS e(value)
         GROUP BY (e.value->>'variant_id')::bigint
-    ), inserted AS (
-        INSERT INTO public.sale_items (sale_id, variant_id, quantity, unit_price, subtotal)
-        SELECT v_sale_id, requested.variant_id, requested.quantity,
-               pv.price, ROUND(pv.price * requested.quantity, 2)
+    ), priced AS (
+        SELECT requested.variant_id,
+               requested.quantity,
+               pv.price,
+               ROUND(pv.price * requested.quantity, 2) AS line_subtotal,
+               (
+                   p_discount_code_id IS NOT NULL
+                   AND (
+                       v_discount.scope = 'Order-wide'
+                       OR EXISTS (
+                           SELECT 1 FROM public.discount_code_products dp
+                           WHERE dp.discount_code_id = p_discount_code_id
+                             AND dp.product_id = p.id
+                       )
+                       OR EXISTS (
+                           SELECT 1 FROM public.discount_code_brands db
+                           WHERE db.discount_code_id = p_discount_code_id
+                             AND db.brand_id = p.brand_id
+                       )
+                       OR EXISTS (
+                           SELECT 1 FROM public.discount_code_departments dd
+                           WHERE dd.discount_code_id = p_discount_code_id
+                             AND dd.department_id = p.department_id
+                       )
+                   )
+               ) AS eligible
         FROM requested
-        JOIN public.product_variants AS pv ON pv.id = requested.variant_id
-        ORDER BY requested.variant_id
+        JOIN public.product_variants pv ON pv.id = requested.variant_id
+        JOIN public.products p ON p.id = pv.product_id
+    ), split_base AS (
+        SELECT priced.*,
+               CASE WHEN eligible AND v_eligible_subtotal > 0
+                    THEN TRUNC(v_discount_amount * line_subtotal / v_eligible_subtotal, 2)
+                    ELSE 0 END AS base_discount,
+               MAX(variant_id) FILTER (WHERE eligible) OVER () AS last_eligible_variant
+        FROM priced
+    ), split AS (
+        SELECT split_base.*,
+               COALESCE(
+                   SUM(base_discount) OVER (
+                       ORDER BY variant_id
+                       ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+                   ), 0
+               ) AS prior_discount
+        FROM split_base
+    ), inserted AS (
+        INSERT INTO public.sale_items
+            (sale_id, variant_id, quantity, unit_price, subtotal, discount_amount)
+        SELECT v_sale_id, variant_id, quantity, price, line_subtotal,
+               CASE WHEN eligible AND variant_id = last_eligible_variant
+                    THEN v_discount_amount - prior_discount
+                    ELSE base_discount END
+        FROM split
+        ORDER BY variant_id
         RETURNING id, sale_id, variant_id, quantity
     )
     INSERT INTO public.inventory_reservations (

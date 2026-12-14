@@ -29,6 +29,8 @@ class FulfillmentUpdateRequest(BaseModel):
 
 @router.get("/")
 def get_customer_orders(
+    offset: int = Query(default=0, ge=0),
+    page_size: int = Query(default=20, ge=1, le=100),
     auth_user=Depends(get_current_user)
 ):
     current_user = identify_user(auth_user)
@@ -52,14 +54,20 @@ def get_customer_orders(
             .eq("customer_id", current_user["customer_id"])
             .eq("sales_channel", "Online")
             .order("created_at", desc=True)
-            .limit(50)
+            .range(offset, offset + page_size)
             .execute()
         )
+        orders = response.data or []
+        has_more = len(orders) > page_size
+        orders = orders[:page_size]
 
         return {
             "message": "Order history retrieved successfully.",
-            "count": len(response.data),
-            "orders": response.data
+            "count": len(orders),
+            "offset": offset,
+            "page_size": page_size,
+            "has_more": has_more,
+            "orders": orders
         }
 
     except Exception:
@@ -226,7 +234,7 @@ def get_customer_order_details(
         items_response = (
             admin_supabase
             .table("sale_items")
-            .select("id, variant_id, quantity, unit_price, subtotal")
+            .select("id, variant_id, quantity, unit_price, subtotal, discount_amount")
             .eq("sale_id", sale_id)
             .execute()
         )
@@ -303,7 +311,10 @@ def get_customer_order_details(
         fulfillment_response = (
             admin_supabase
             .table("order_fulfillments")
-            .select("*")
+            .select(
+                "fulfillment_method, status, tracking_number, assigned_at, "
+                "accepted_at, ready_at, shipped_at, completed_at, created_at"
+            )
             .eq("sale_id", sale_id)
             .maybe_single()
             .execute()
@@ -318,7 +329,7 @@ def get_customer_order_details(
             history_response = (
                 admin_supabase
                 .table("order_fulfillment_history")
-                .select("*")
+                .select("previous_status, new_status, event_type, created_at")
                 .eq("fulfillment_id", fulfillment["id"])
                 .order("created_at")
                 .execute()

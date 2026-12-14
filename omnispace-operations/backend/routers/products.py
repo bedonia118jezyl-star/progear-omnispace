@@ -30,7 +30,11 @@ def list_products(
     color: str | None = None,
     min_price: float | None = Query(default=None, ge=0),
     max_price: float | None = Query(default=None, ge=0),
-    search: str | None = None
+    search: str | None = None,
+    sort: str = Query(default="name_asc", pattern="^(name_asc|price_asc|price_desc|newest)$"),
+    offset: int = Query(default=0, ge=0),
+    page_size: int = Query(default=24, ge=1, le=100),
+    available_only: bool = False,
 ):
     return get_active_products(
         department_id=department_id,
@@ -42,7 +46,11 @@ def list_products(
         color=color,
         min_price=min_price,
         max_price=max_price,
-        search=search
+        search=search,
+        sort=sort,
+        offset=offset,
+        page_size=page_size,
+        available_only=available_only,
     )
 
 

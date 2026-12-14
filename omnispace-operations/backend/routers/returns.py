@@ -39,12 +39,14 @@ def list_staff_returns(
     try:
         response = (
             admin_supabase.table("returns")
-            .select("id, sale_id, return_number, return_date, reason, status, refund_amount, notes, created_at")
+            .select("id, sale_id, return_number, return_date, return_reason, approved_at, status, refund_amount, notes, created_at")
             .order("created_at", desc=True)
             .limit(limit)
             .execute()
         )
         rows = response.data or []
+        for row in rows:
+            row["reason"] = row.get("return_reason")
         sale_ids = list({r["sale_id"] for r in rows})
         sales = {}
         if sale_ids:

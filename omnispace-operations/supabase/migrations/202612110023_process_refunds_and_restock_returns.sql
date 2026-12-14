@@ -118,7 +118,7 @@ BEGIN
     -- Delivery fees are not included in this refund ceiling.
     SELECT COALESCE(
         SUM(
-            (si.subtotal / NULLIF(si.quantity, 0))
+            ((si.subtotal - si.discount_amount) / NULLIF(si.quantity, 0))
             * ri.quantity
         ),
         0

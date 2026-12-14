@@ -52,7 +52,11 @@ def get_active_products(
     color=None,
     min_price=None,
     max_price=None,
-    search=None
+    search=None,
+    sort="name_asc",
+    offset=0,
+    page_size=24,
+    available_only=False,
 ):
     try:
         # Retrieve active products and their catalog relationships.
@@ -129,7 +133,8 @@ def get_active_products(
                 ]
             ]
 
-        # Filter variants by size, color, and price.
+        # Keep inactive variants out of the customer catalog and apply
+        # variant filters before deriving product availability and price.
         filtered_products = []
 
         for product in products:
@@ -162,6 +167,8 @@ def get_active_products(
                     if float(v["price"]) <= max_price
                 ]
 
+            product["product_variants"] = variants
+
             if (
                 size or color
                 or min_price is not None
@@ -174,7 +181,41 @@ def get_active_products(
 
             filtered_products.append(product)
 
-        products = filtered_products
+        products = [
+            product for product in filtered_products
+            if product.get("product_variants")
+        ]
+
+        # The location ledger is authoritative; product_variants.stock_quantity
+        # is a legacy aggregate and can be stale after location-based movements.
+        variant_ids = [
+            variant["id"]
+            for product in products
+            for variant in product.get("product_variants", [])
+        ]
+        stock_by_variant = {}
+        if variant_ids:
+            stock_response = (
+                admin_supabase.table("inventory_stock")
+                .select("variant_id, quantity_on_hand, quantity_reserved")
+                .in_("variant_id", variant_ids)
+                .execute()
+            )
+            for row in stock_response.data or []:
+                stock_by_variant[row["variant_id"]] = (
+                    stock_by_variant.get(row["variant_id"], 0)
+                    + max(0, row["quantity_on_hand"] - row["quantity_reserved"])
+                )
+        for product in products:
+            for variant in product.get("product_variants", []):
+                variant["available"] = stock_by_variant.get(variant["id"], 0) > 0
+            if available_only:
+                product["product_variants"] = [
+                    variant for variant in product.get("product_variants", [])
+                    if variant["available"]
+                ]
+        if available_only:
+            products = [p for p in products if p.get("product_variants")]
 
         # Search by product name, description, brand, and SKU.
         if search and search.strip():
@@ -195,7 +236,20 @@ def get_active_products(
              )
         ]
 
-        return products
+        def lowest_price(product):
+            prices = [float(v["price"]) for v in product.get("product_variants", [])]
+            return min(prices) if prices else float("inf")
+
+        if sort == "price_asc":
+            products.sort(key=lambda p: (lowest_price(p), p.get("name", "").casefold()))
+        elif sort == "price_desc":
+            products.sort(key=lambda p: (-lowest_price(p), p.get("name", "").casefold()))
+        elif sort == "newest":
+            products.sort(key=lambda p: p.get("created_at") or "", reverse=True)
+        else:
+            products.sort(key=lambda p: p.get("name", "").casefold())
+
+        return products[offset:offset + page_size]
 
     except Exception:
         logger.exception("Product listing failed")
@@ -232,6 +286,27 @@ def get_active_product(product_id: int):
 
         product = response.data[0]
 
+        product["product_variants"] = [
+            variant for variant in product.get("product_variants", [])
+            if variant.get("is_active", True)
+        ]
+        variant_ids = [variant["id"] for variant in product["product_variants"]]
+        if variant_ids:
+            stock_response = (
+                admin_supabase.table("inventory_stock")
+                .select("variant_id, quantity_on_hand, quantity_reserved")
+                .in_("variant_id", variant_ids)
+                .execute()
+            )
+            stock_by_variant = {}
+            for row in stock_response.data or []:
+                stock_by_variant[row["variant_id"]] = (
+                    stock_by_variant.get(row["variant_id"], 0)
+                    + max(0, row["quantity_on_hand"] - row["quantity_reserved"])
+                )
+            for variant in product["product_variants"]:
+                variant["available"] = stock_by_variant.get(variant["id"], 0) > 0
+
         product = attach_product_rating_summaries([product])[0]
         logger.info(
             "Product %s ratings: average=%s, reviews=%s",
@@ -240,8 +315,6 @@ def get_active_product(product_id: int):
             product["total_reviews"],
         )
         return product
-
-        return attach_product_rating_summaries([product])[0]
 
     except HTTPException:
         raise

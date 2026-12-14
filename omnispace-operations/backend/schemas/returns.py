@@ -17,7 +17,15 @@ class ReturnItemCreate(BaseModel):
 class ReturnRequestCreate(BaseModel):
     sale_id: PositiveInt
     items: list[ReturnItemCreate] = Field(min_length=1, max_length=100)
-    reason: str | None = Field(default=None, max_length=500)
+    reason: Literal[
+        "Damaged",
+        "Defective",
+        "Wrong Item",
+        "Missing Parts",
+        "Not as Described",
+        "Changed Mind",
+        "Other"
+    ] | None = None
     notes: str | None = Field(default=None, max_length=1000)
 
 

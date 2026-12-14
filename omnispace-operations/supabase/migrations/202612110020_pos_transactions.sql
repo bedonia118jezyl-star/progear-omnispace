@@ -256,12 +256,9 @@ BEGIN
     JOIN public.product_variants AS pv
         ON pv.id = requested.variant_id;
 
-    v_tax_amount := ROUND(
-        v_subtotal * v_tax_rate / (1 + v_tax_rate),
-        2
-    );
-
-    v_total := v_subtotal;
+    -- POS product prices are tax-exclusive. Add tax to calculate the amount payable.
+    v_tax_amount := ROUND(v_subtotal * v_tax_rate, 2);
+    v_total := v_subtotal + v_tax_amount;
 
     -- 9. Validate payment and calculate change.
     IF p_payment_method = 'Cash' THEN
@@ -323,14 +320,16 @@ BEGIN
         variant_id,
         quantity,
         unit_price,
-        subtotal
+        subtotal,
+        discount_amount
     )
     SELECT
         v_sale_id,
         requested.variant_id,
         requested.quantity,
         pv.price,
-        ROUND(pv.price * requested.quantity, 2)
+        ROUND(pv.price * requested.quantity, 2),
+        0
     FROM (
         SELECT
             (e.value->>'variant_id')::bigint AS variant_id,
