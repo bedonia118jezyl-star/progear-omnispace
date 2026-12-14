@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
+const NO_PERMISSIONS: string[] = [];
 
 type Supplier = {
     id: number;
@@ -89,9 +90,9 @@ const dateLabel = (value: string) =>
         : "—";
 
 export default function SuppliersPurchasingPage({
-    permissions = [],
+    permissions = NO_PERMISSIONS,
 }: Props) {
-    const can = (permission: string) => permissions.includes(permission);
+    const can = (permission: string) => permissions.includes("*") || permissions.includes(permission);
 
     const [tab, setTab] = useState<"purchases" | "suppliers">("purchases");
     const [suppliers, setSuppliers] = useState<Supplier[]>([]);

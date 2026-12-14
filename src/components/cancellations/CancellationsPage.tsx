@@ -31,6 +31,7 @@ const date = (value?: string | null) => value ? new Date(value).toLocaleString()
 const refundMethods = ["Cash", "Card", "E-wallet", "Bank Transfer", "QR Payment", "Over-the-Counter", "Other"];
 
 export default function CancellationsPage({ permissions = [] }: { permissions?: string[] }) {
+  const canView = permissions.includes("*") || permissions.includes("orders.cancellations.view");
   const [rows, setRows] = useState<Cancellation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -41,6 +42,7 @@ export default function CancellationsPage({ permissions = [] }: { permissions?: 
   const canRefund = permissions.includes("*") || permissions.includes("orders.cancellations.refund");
 
   const load = useCallback(async () => {
+    if (!canView) { setRows([]); setLoading(false); return; }
     setLoading(true);
     setError("");
     try {
@@ -57,7 +59,7 @@ export default function CancellationsPage({ permissions = [] }: { permissions?: 
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canView]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -139,6 +141,8 @@ export default function CancellationsPage({ permissions = [] }: { permissions?: 
 
   const pending = rows.filter((row) => row.status === "Pending").length;
   const awaitingRefund = rows.reduce((sum, row) => sum + (row.refunds || []).filter((refund) => refund.status === "Pending").length, 0);
+
+  if (!canView) return <section className="rounded-xl border bg-white p-6 text-sm text-slate-600">Your role does not have permission to view cancellation requests.</section>;
 
   return (
     <section className="space-y-5">

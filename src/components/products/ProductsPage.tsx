@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { supabase } from "../../lib/supabase";
 
 const API_URL =
     process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
@@ -20,6 +21,7 @@ type Variant = {
     price: number;
     stock_quantity: number;
     is_active: boolean;
+    available?: boolean;
     attributes?: Record<string, unknown> | null;
 };
 
@@ -50,12 +52,42 @@ type Activity = {
     name: string;
 };
 
+type VariantDraft = {
+    id?: number;
+    sku: string;
+    size: string;
+    color: string;
+    material: string;
+    price: string;
+    is_active: boolean;
+};
+
+type ProductDraft = {
+    name: string;
+    slug: string;
+    description: string;
+    image_url: string;
+    department_id: string;
+    brand_id: string;
+    audiences: string[];
+    activity_ids: number[];
+    variants: VariantDraft[];
+};
+
+const emptyDraft = (): ProductDraft => ({
+    name: "", slug: "", description: "", image_url: "", department_id: "", brand_id: "",
+    audiences: [], activity_ids: [],
+    variants: [{ sku: "", size: "", color: "", material: "", price: "", is_active: true }],
+});
+
 const AUDIENCES = ["Men", "Women", "Kids", "Unisex"];
 
 export default function ProductsPage({
     canCreate,
+    canUpdate = false,
 }: {
     canCreate: boolean;
+    canUpdate?: boolean;
 }) {
     const [products, setProducts] = useState<Product[]>([]);
 
@@ -80,6 +112,11 @@ export default function ProductsPage({
     const [detailLoading, setDetailLoading] = useState(false);
     const [detailError, setDetailError] = useState("");
     const [activities, setActivities] = useState<Activity[]>([]);
+    const [formMode, setFormMode] = useState<"create" | "edit" | null>(null);
+    const [formProductId, setFormProductId] = useState<number | null>(null);
+    const [draft, setDraft] = useState<ProductDraft>(emptyDraft);
+    const [formError, setFormError] = useState("");
+    const [saving, setSaving] = useState(false);
 
     async function openProductDetails(productId: number) {
         setSelectedProduct(null);
@@ -126,6 +163,7 @@ export default function ProductsPage({
 
         try {
             const params = new URLSearchParams();
+            params.set("page_size", "100");
 
             if (term.trim()) params.set("search", term.trim());
             if (departmentId) params.set("department_id", departmentId);
@@ -134,17 +172,16 @@ export default function ProductsPage({
                 params.set("classification_id", classificationId);
             if (audience) params.set("audience", audience);
 
-            const response = await fetch(
-                `${API_URL}/products/?${params.toString()}`,
-                { cache: "no-store" }
-            );
-
-            if (!response.ok) {
-                throw new Error(`Unable to load products (${response.status}).`);
+            const result: Product[] = [];
+            for (let offset = 0; ; offset += 100) {
+                params.set("offset", String(offset));
+                const response = await fetch(`${API_URL}/products/?${params.toString()}`, { cache: "no-store" });
+                if (!response.ok) throw new Error(`Unable to load products (${response.status}).`);
+                const page: Product[] = await response.json();
+                result.push(...page);
+                if (page.length < 100) break;
             }
-
-            const data: Product[] = await response.json();
-            setProducts(data);
+            setProducts(result);
         } catch (err) {
             setError(
                 err instanceof Error ? err.message : "Something went wrong."
@@ -159,31 +196,35 @@ export default function ProductsPage({
         setFilterError("");
 
         try {
-            const [departmentResponse, brandResponse, classificationResponse] =
+            const [departmentResponse, brandResponse, classificationResponse, activityResponse] =
                 await Promise.all([
                     fetch(`${API_URL}/departments/`),
                     fetch(`${API_URL}/brands/`),
                     fetch(`${API_URL}/activities/classifications`),
+                    fetch(`${API_URL}/activities/`),
                 ]);
 
             if (
                 !departmentResponse.ok ||
                 !brandResponse.ok ||
-                !classificationResponse.ok
+                !classificationResponse.ok ||
+                !activityResponse.ok
             ) {
                 throw new Error("Unable to retrieve filter options.");
             }
 
-            const [departmentData, brandData, classificationData] =
+            const [departmentData, brandData, classificationData, activityData] =
                 await Promise.all([
                     departmentResponse.json(),
                     brandResponse.json(),
                     classificationResponse.json(),
+                    activityResponse.json(),
                 ]);
 
             setDepartments(departmentData);
             setBrands(brandData);
             setClassifications(classificationData);
+            setActivities(activityData);
         } catch (err) {
             setFilterError(
                 err instanceof Error
@@ -216,6 +257,87 @@ export default function ProductsPage({
         setAudience("");
     }
 
+    function openCreateForm() {
+        setFormProductId(null);
+        setDraft(emptyDraft());
+        setFormError("");
+        setFormMode("create");
+    }
+
+    function openEditForm(product: ProductDetails) {
+        setSelectedProduct(null);
+        setFormProductId(product.id);
+        setDraft({
+            name: product.name,
+            slug: product.slug,
+            description: product.description || "",
+            image_url: product.image_url || "",
+            department_id: String(product.department_id),
+            brand_id: product.brand_id ? String(product.brand_id) : "",
+            audiences: product.product_audiences?.map(item => item.audience) || [],
+            activity_ids: product.product_activities?.map(item => item.activity_id) || [],
+            variants: product.product_variants.map(variant => ({
+                id: variant.id,
+                sku: variant.sku,
+                size: variant.size || "",
+                color: variant.color || "",
+                material: variant.material || "",
+                price: String(variant.price),
+                is_active: variant.is_active,
+            })),
+        });
+        setFormError("");
+        setFormMode("edit");
+    }
+
+    async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (!formMode) return;
+        setSaving(true);
+        setFormError("");
+        try {
+            const { data, error: authError } = await supabase.auth.getSession();
+            if (authError) throw authError;
+            const token = data.session?.access_token;
+            if (!token) throw new Error("Your session has expired. Sign in again.");
+
+            const variants = draft.variants.map(variant => ({
+                ...(variant.id ? { id: variant.id } : {}),
+                sku: variant.sku.trim(),
+                size: variant.size.trim() || null,
+                color: variant.color.trim() || null,
+                material: variant.material.trim() || null,
+                price: Number(variant.price),
+                ...(formMode === "create" ? { stock_quantity: 0 } : { is_active: variant.is_active }),
+            }));
+            const body = {
+                department_id: Number(draft.department_id),
+                brand_id: draft.brand_id ? Number(draft.brand_id) : null,
+                name: draft.name.trim(),
+                slug: draft.slug.trim() || draft.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+                description: draft.description.trim() || null,
+                image_url: draft.image_url.trim() || null,
+                audiences: draft.audiences,
+                activity_ids: draft.activity_ids,
+                variants,
+            };
+            const response = await fetch(`${API_URL}/products/${formMode === "edit" ? `${formProductId}` : ""}`, {
+                method: formMode === "create" ? "POST" : "PUT",
+                headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.detail || "Unable to save product.");
+            setFormMode(null);
+            await loadProducts(search);
+            if (formProductId) await openProductDetails(formProductId);
+        } catch (err) {
+            setFormError(err instanceof Error ? err.message : "Unable to save product.");
+        } finally {
+            setSaving(false);
+        }
+    }
+
     function formatPrice(variants: Variant[] = []) {
         if (!variants.length) return "—";
 
@@ -231,12 +353,8 @@ export default function ProductsPage({
         return min === max ? format(min) : `${format(min)} – ${format(max)}`;
     }
 
-    function totalStock(variants: Variant[] = []) {
-        return variants.reduce(
-            (total, variant) =>
-                total + (variant.is_active ? variant.stock_quantity : 0),
-            0
-        );
+    function availableVariants(variants: Variant[] = []) {
+        return variants.filter((variant) => variant.is_active && variant.available).length;
     }
 
     return (
@@ -251,7 +369,7 @@ export default function ProductsPage({
                 </div>
 
                 {canCreate && (
-                    <button className="product-primary-button" disabled>
+                    <button className="product-primary-button" onClick={openCreateForm}>
                         + Add product
                     </button>
                 )}
@@ -278,13 +396,13 @@ export default function ProductsPage({
                     </strong>
                 </div>
                 <div>
-                    <span>Total stock quantity</span>
+                    <span>In stock variants</span>
                     <strong>
                         {loading
                             ? "—"
                             : products.reduce(
                                 (sum, product) =>
-                                    sum + totalStock(product.product_variants),
+                                sum + availableVariants(product.product_variants),
                                 0
                             ).toLocaleString("en-PH")}
                     </strong>
@@ -430,7 +548,7 @@ export default function ProductsPage({
                                 <th>BRAND</th>
                                 <th>VARIANTS</th>
                                 <th>PRICE</th>
-                                <th>STOCK</th>
+                                <th>IN STOCK VARIANTS</th>
                                 <th>STATUS</th>
                             </tr>
                         </thead>
@@ -487,7 +605,7 @@ export default function ProductsPage({
                                             <td>{product.brands?.name || "—"}</td>
                                             <td>{variants.length}</td>
                                             <td>{formatPrice(variants)}</td>
-                                            <td>{totalStock(variants).toLocaleString("en-PH")}</td>
+                                            <td>{availableVariants(variants)} / {variants.filter(variant => variant.is_active).length} variants</td>
                                             <td>
                                                 <span className="product-status">
                                                     {product.is_active ? "Active" : "Inactive"}
@@ -508,6 +626,34 @@ export default function ProductsPage({
                 )}
 
             </section>
+
+            {formMode && (
+                <div className="product-modal-backdrop">
+                    <section className="product-details-modal" role="dialog" aria-modal="true" aria-labelledby="product-form-title">
+                        <div className="product-details-header">
+                            <div><div className="eyebrow">CATALOG MANAGEMENT</div><h2 id="product-form-title">{formMode === "create" ? "Add product" : "Edit product"}</h2><p className="page-subtitle">New variants start with zero stock. Create a purchase order and receive units into a location to establish their inventory records.</p></div>
+                            <button type="button" className="product-modal-close" aria-label="Close product form" onClick={() => setFormMode(null)}>×</button>
+                        </div>
+                        <form onSubmit={saveProduct} className="space-y-5">
+                            {formError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{formError}</div>}
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <label className="space-y-1 text-sm font-medium">Product name<input required maxLength={255} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} className="w-full rounded-lg border px-3 py-2"/></label>
+                                <label className="space-y-1 text-sm font-medium">Slug <span className="font-normal text-slate-500">(generated if left blank)</span><input maxLength={255} value={draft.slug} onChange={e => setDraft({ ...draft, slug: e.target.value })} className="w-full rounded-lg border px-3 py-2"/></label>
+                                <label className="space-y-1 text-sm font-medium">Department<select required value={draft.department_id} onChange={e => setDraft({ ...draft, department_id: e.target.value })} className="w-full rounded-lg border px-3 py-2"><option value="">Select department</option>{departments.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                                <label className="space-y-1 text-sm font-medium">Brand<select value={draft.brand_id} onChange={e => setDraft({ ...draft, brand_id: e.target.value })} className="w-full rounded-lg border px-3 py-2"><option value="">No brand</option>{brands.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                                <label className="space-y-1 text-sm font-medium sm:col-span-2">Image URL <span className="font-normal text-slate-500">(optional)</span><input type="url" value={draft.image_url} onChange={e => setDraft({ ...draft, image_url: e.target.value })} className="w-full rounded-lg border px-3 py-2"/></label>
+                                <label className="space-y-1 text-sm font-medium sm:col-span-2">Description<textarea value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} rows={3} className="w-full rounded-lg border px-3 py-2"/></label>
+                            </div>
+                            <fieldset className="space-y-2"><legend className="text-sm font-semibold">Target audiences <span className="font-normal text-slate-500">(select at least one)</span></legend><div className="flex flex-wrap gap-3">{AUDIENCES.map(value => <label key={value} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.audiences.includes(value)} onChange={e => setDraft({ ...draft, audiences: e.target.checked ? [...draft.audiences, value] : draft.audiences.filter(item => item !== value) })}/>{value}</label>)}</div></fieldset>
+                            <fieldset className="space-y-2"><legend className="text-sm font-semibold">Sport activities <span className="font-normal text-slate-500">(select at least one)</span></legend><div className="grid gap-2 sm:grid-cols-2">{activities.map(item => <label key={item.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.activity_ids.includes(item.id)} onChange={e => setDraft({ ...draft, activity_ids: e.target.checked ? [...draft.activity_ids, item.id] : draft.activity_ids.filter(id => id !== item.id) })}/>{item.name}</label>)}</div></fieldset>
+                            <div className="space-y-3"><div className="flex items-center justify-between"><div><h3 className="font-semibold">Variants</h3><p className="text-xs text-slate-500">Each SKU represents a sellable size/color variant.</p></div><button type="button" onClick={() => setDraft({ ...draft, variants: [...draft.variants, { sku: "", size: "", color: "", material: "", price: "", is_active: true }] })} className="rounded-lg border px-3 py-2 text-sm font-semibold">Add variant</button></div>
+                                {draft.variants.map((variant, index) => <div key={variant.id ?? `new-${index}`} className="grid gap-3 rounded-xl border p-3 sm:grid-cols-2 lg:grid-cols-3"><label className="space-y-1 text-xs font-semibold">SKU<input required maxLength={100} value={variant.sku} onChange={e => setDraft({ ...draft, variants: draft.variants.map((row, i) => i === index ? { ...row, sku: e.target.value } : row) })} className="w-full rounded-lg border px-3 py-2 text-sm"/></label><label className="space-y-1 text-xs font-semibold">Price<input required type="number" min="0" max="9999999999.99" step="0.01" value={variant.price} onChange={e => setDraft({ ...draft, variants: draft.variants.map((row, i) => i === index ? { ...row, price: e.target.value } : row) })} className="w-full rounded-lg border px-3 py-2 text-sm"/></label><label className="space-y-1 text-xs font-semibold">Size<input value={variant.size} onChange={e => setDraft({ ...draft, variants: draft.variants.map((row, i) => i === index ? { ...row, size: e.target.value } : row) })} className="w-full rounded-lg border px-3 py-2 text-sm"/></label><label className="space-y-1 text-xs font-semibold">Color<input value={variant.color} onChange={e => setDraft({ ...draft, variants: draft.variants.map((row, i) => i === index ? { ...row, color: e.target.value } : row) })} className="w-full rounded-lg border px-3 py-2 text-sm"/></label><label className="space-y-1 text-xs font-semibold">Material<input value={variant.material} onChange={e => setDraft({ ...draft, variants: draft.variants.map((row, i) => i === index ? { ...row, material: e.target.value } : row) })} className="w-full rounded-lg border px-3 py-2 text-sm"/></label>{formMode === "edit" && variant.id && <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={variant.is_active} onChange={e => setDraft({ ...draft, variants: draft.variants.map((row, i) => i === index ? { ...row, is_active: e.target.checked } : row) })}/>Variant active</label>}{draft.variants.length > 1 && !variant.id && <button type="button" onClick={() => setDraft({ ...draft, variants: draft.variants.filter((_, i) => i !== index) })} className="justify-self-start text-xs font-semibold text-red-700">Remove new variant</button>}</div>)}
+                            </div>
+                            <div className="flex justify-end gap-2 border-t pt-4"><button type="button" onClick={() => setFormMode(null)} className="rounded-lg border px-4 py-2 text-sm font-semibold">Cancel</button><button type="submit" disabled={saving || !draft.department_id || draft.audiences.length === 0 || draft.activity_ids.length === 0 || draft.variants.some(variant => !variant.sku.trim() || !variant.price || Number(variant.price) < 0)} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Saving…" : formMode === "create" ? "Create product" : "Save changes"}</button></div>
+                        </form>
+                    </section>
+                </div>
+            )}
 
             {(detailLoading || detailError || selectedProduct) && (
                 <div className="product-modal-backdrop">
@@ -546,6 +692,7 @@ export default function ProductsPage({
                             </div>
                         ) : selectedProduct ? (
                             <>
+                                {canUpdate && <div className="mb-4 flex justify-end"><button type="button" onClick={() => openEditForm(selectedProduct)} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Edit product</button></div>}
                                 <div className="product-details-info">
                                     <p><strong>Product ID:</strong> {selectedProduct.id}</p>
                                     <p><strong>Slug:</strong> {selectedProduct.slug}</p>
@@ -601,7 +748,7 @@ export default function ProductsPage({
                                                     <th>MATERIAL</th>
                                                     <th>ATTRIBUTES</th>
                                                     <th>PRICE</th>
-                                                    <th>STOCK</th>
+                                                    <th>AVAILABILITY</th>
                                                     <th>STATUS</th>
                                                 </tr>
                                             </thead>
@@ -634,7 +781,7 @@ export default function ProductsPage({
                                                                     minimumFractionDigits: 2,
                                                                 })}
                                                             </td>
-                                                            <td>{variant.stock_quantity}</td>
+                                                            <td>{variant.available ? "In stock" : "Out of stock"}</td>
                                                             <td>{variant.is_active ? "Active" : "Inactive"}</td>
                                                         </tr>
                                                     ))

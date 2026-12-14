@@ -79,8 +79,8 @@ const statusStyle = (status: string) => {
 export default function OnlineOrdersPage({
   permissions = [],
 }: Props) {
-  const canView = permissions.includes("orders.fulfillment.view");
-  const canUpdate = permissions.includes("orders.fulfillment.update");
+  const canView = permissions.includes("*") || permissions.includes("orders.fulfillment.view");
+  const canUpdate = permissions.includes("*") || permissions.includes("orders.fulfillment.update");
 
   const [orders, setOrders] = useState<OnlineOrder[]>([]);
   const [loading, setLoading] = useState(true);

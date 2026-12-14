@@ -12,6 +12,7 @@ import OnlineOrdersPage from "../orders/OnlineOrdersPage";
 import CustomersPage from "../customers/CustomersPage";
 import StaffPage from "../staff/StaffPage";
 import ReportsPage from "../reports/ReportsPage";
+import SettingsPage from "./SettingsPage";
 
 type IconName =
   | "dashboard" | "products" | "inventory" | "purchasing" | "sales"
@@ -81,9 +82,9 @@ const navigationPermissions: Record<string, string[]> = {
   Products: ["products.view"],
   Inventory: ["inventory.view"],
   "Suppliers & Purchasing": ["suppliers.view", "purchases.view"],
-  "Sales & POS": ["sales.view"],
+  "Sales & POS": ["sales.create"],
   "Online Orders & Fulfillment": ["orders.fulfillment.view"],
-  "Payments & Refunds": ["payments.collect", "returns.view"],
+  "Payments & Refunds": ["payments.collect"],
   "Returns & Cancellations": [
     "returns.view",
     "orders.cancellations.view",
@@ -123,7 +124,7 @@ const pageDescriptions: Record<string, string> = {
   "Customers": "Manage customer profiles, contact information, and purchase history.",
   "Staff & Permissions": "Manage staff accounts, roles, and access permissions.",
   "Reports & Analytics": "Review sales, inventory, purchasing, and business performance.",
-  Settings: "Configure ProGear workspace preferences.",
+  Settings: "Review and configure the active tax and checkout values.",
 };
 
 function Sidebar({
@@ -186,6 +187,8 @@ type DashboardSale = {
   id: number;
   sale_id: number;
   amount: number | string;
+  status?: string;
+  payment_method?: string | null;
   paid_at: string | null;
   created_at: string;
   refunded_amount?: number | string;
@@ -200,20 +203,38 @@ type DashboardSale = {
 };
 
 type DashboardStock = {
+  variant_id?: number;
   quantity_on_hand?: number;
   quantity_reserved?: number;
   product_variants?: {
     id?: number;
     sku?: string;
+    is_active?: boolean;
     products?: { id?: number; name?: string };
   } | null;
+};
+
+type DashboardProduct = {
+  product_variants?: { id?: number; is_active?: boolean }[];
+};
+
+type DailySalesReport = {
+  transaction_count?: number;
+  gross_sales?: number;
+  successful_refunds?: number;
 };
 
 type DashboardData = {
   products: number;
   outOfStock: number;
+  stockAccess: boolean;
   sales: DashboardSale[];
   salesAccess: boolean;
+  paymentAccess: boolean;
+  grossSales: number;
+  successfulRefunds: number;
+  transactionCount: number;
+  dailySales: { date: string; amount: number }[];
 };
 
 function MetricCard({
@@ -245,12 +266,21 @@ function MetricCard({
   );
 }
 
-function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
+function Dashboard({ onNavigate, permissions }: {
+  onNavigate: (page: string) => void;
+  permissions: string[];
+}) {
   const [data, setData] = useState<DashboardData>({
     products: 0,
     outOfStock: 0,
+    stockAccess: false,
     sales: [],
     salesAccess: false,
+    paymentAccess: false,
+    grossSales: 0,
+    successfulRefunds: 0,
+    transactionCount: 0,
+    dailySales: [],
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -282,70 +312,112 @@ function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
           Authorization: `Bearer ${session.access_token}`,
         };
 
-        const [productsResponse, stockResponse, paymentsResponse] =
-          await Promise.all([
-            fetch(`${apiUrl}/products/`, { headers }),
-            fetch(`${apiUrl}/inventory/stock`, { headers }),
-            fetch(`${apiUrl}/payments/staff/transactions?limit=200`, {
-              headers,
-            }),
-          ]);
+        const today = new Date();
+        const dateKey = (date: Date) => {
+          const year = date.getFullYear();
+          const month = String(date.getMonth() + 1).padStart(2, "0");
+          const day = String(date.getDate()).padStart(2, "0");
+          return `${year}-${month}-${day}`;
+        };
+        const days = Array.from({ length: 7 }, (_, index) => {
+          const date = new Date(today);
+          date.setHours(0, 0, 0, 0);
+          date.setDate(date.getDate() - (6 - index));
+          return date;
+        });
 
-        if (!productsResponse.ok) {
-          throw new Error(
-            `Products request failed (${productsResponse.status}).`
+        const productPages: DashboardProduct[][] = [];
+        for (let offset = 0; ; offset += 100) {
+          const response = await fetch(
+            `${apiUrl}/products/?offset=${offset}&page_size=100`,
+            { headers }
           );
+          if (!response.ok) {
+            throw new Error(`Products request failed (${response.status}).`);
+          }
+          const pageData = await response.json();
+          const page = Array.isArray(pageData)
+            ? pageData
+            : Array.isArray(pageData.products) ? pageData.products : [];
+          productPages.push(page);
+          if (page.length < 100) break;
         }
 
-        if (!stockResponse.ok) {
-          throw new Error(
-            `Inventory request failed (${stockResponse.status}).`
-          );
+        const stockAccess = permissions.includes("*") || permissions.includes("inventory.view");
+        const salesReportAccess = hasPermission(permissions, ["reports.sales.view"]);
+        const paymentPermission = hasPermission(permissions, ["payments.collect"]);
+        const [stockResponse, paymentsResponse, reportResponses] = await Promise.all([
+          stockAccess ? fetch(`${apiUrl}/inventory/stock`, { headers }) : Promise.resolve(null),
+          paymentPermission ? fetch(`${apiUrl}/payments/staff/transactions?limit=100`, { headers }) : Promise.resolve(null),
+          salesReportAccess ? Promise.all(days.map((date) => {
+            const key = dateKey(date);
+            return fetch(`${apiUrl}/reports/sales?start_date=${key}&end_date=${key}`, { headers });
+          })) : Promise.resolve([]),
+        ]);
+
+        if (stockResponse && !stockResponse.ok) {
+          throw new Error(`Inventory request failed (${stockResponse.status}).`);
         }
 
-        const productsData = await productsResponse.json();
-        const stockData: DashboardStock[] = await stockResponse.json();
+        const stockData: DashboardStock[] = stockResponse ? await stockResponse.json() : [];
+        const stock = Array.isArray(stockData) ? stockData : [];
+        const availableByVariant = new Map<number, number>();
+        for (const product of productPages.flat()) {
+          for (const variant of product.product_variants ?? []) {
+            if (variant.id != null && variant.is_active !== false) {
+              availableByVariant.set(variant.id, 0);
+            }
+          }
+        }
+        for (const item of stock) {
+          const variantId = item.variant_id ?? item.product_variants?.id;
+          if (variantId == null) continue;
+          if (!availableByVariant.has(variantId)) continue;
+          const variant = item.product_variants;
+          if (variant?.is_active === false) continue;
+          const available = Number(item.quantity_on_hand ?? 0) - Number(item.quantity_reserved ?? 0);
+          availableByVariant.set(variantId, (availableByVariant.get(variantId) ?? 0) + available);
+        }
+        const outOfStock = Array.from(availableByVariant.values()).filter((available) => available <= 0).length;
 
-        const products = Array.isArray(productsData)
-          ? productsData
-          : productsData.products ?? [];
-
-        const stock = Array.isArray(stockData)
-          ? stockData
-          : [];
-
-        const outOfStock = stock.filter((item) => {
-          const available =
-            Number(item.quantity_on_hand ?? 0) -
-            Number(item.quantity_reserved ?? 0);
-
-          return available <= 0;
-        }).length;
+        const dailySales = await Promise.all(reportResponses.map(async (response, index) => {
+          if (!response.ok) {
+            if (response.status === 401 || response.status === 403) return null;
+            throw new Error(`Sales report request failed (${response.status}).`);
+          }
+          const report: DailySalesReport = await response.json();
+          return {
+            date: dateKey(days[index]),
+            amount: Number(report.gross_sales ?? 0),
+            refunds: Number(report.successful_refunds ?? 0),
+            count: Number(report.transaction_count ?? 0),
+          };
+        }));
+        const salesAccess = salesReportAccess && dailySales.length === days.length && dailySales.every((day) => day !== null);
+        const availableDays = dailySales.filter((day): day is NonNullable<typeof day> => day !== null);
 
         let sales: DashboardSale[] = [];
-        let salesAccess = false;
-
-        if (paymentsResponse.ok) {
+        let paymentAccess = false;
+        if (paymentsResponse?.ok) {
           const paymentsData = await paymentsResponse.json();
-          sales = Array.isArray(paymentsData.transactions)
-            ? paymentsData.transactions
-            : [];
-          salesAccess = true;
-        } else if (
-          paymentsResponse.status !== 403 &&
-          paymentsResponse.status !== 401
-        ) {
-          throw new Error(
-            `Sales request failed (${paymentsResponse.status}).`
-          );
+          sales = Array.isArray(paymentsData.transactions) ? paymentsData.transactions : [];
+          paymentAccess = true;
+        } else if (paymentsResponse && paymentsResponse.status !== 403 && paymentsResponse.status !== 401) {
+          throw new Error(`Payment activity request failed (${paymentsResponse.status}).`);
         }
 
         if (!cancelled) {
           setData({
-            products: products.length,
+            products: productPages.reduce((total, page) => total + page.length, 0),
             outOfStock,
+            stockAccess,
             sales,
             salesAccess,
+            paymentAccess,
+            grossSales: availableDays.reduce((total, day) => total + day.amount, 0),
+            successfulRefunds: availableDays.reduce((total, day) => total + day.refunds, 0),
+            transactionCount: availableDays.reduce((total, day) => total + day.count, 0),
+            dailySales: availableDays.map(({ date, amount }) => ({ date, amount })),
           });
         }
       } catch (err) {
@@ -366,69 +438,20 @@ function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [permissions]);
 
-  const paidSales = data.sales.filter(
-    (sale) => sale.paid_at && sale.order
-  );
-
-  const uniqueSales = Array.from(
-    new Map(paidSales.map((sale) => [sale.sale_id, sale])).values()
-  );
-
-  const totalSales = uniqueSales.reduce((total, sale) => {
-    const saleAmount = Number(
-      sale.order?.total_amount ?? sale.amount ?? 0
-    );
-    const refunded = Number(sale.refunded_amount ?? 0);
-
-    return total + Math.max(0, saleAmount - refunded);
-  }, 0);
-
-  const weeklySales = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date();
-    date.setHours(0, 0, 0, 0);
-    date.setDate(date.getDate() - (6 - index));
-
-    const daySales = uniqueSales.filter((sale) => {
-      const saleDate = new Date(
-        sale.order?.created_at ?? sale.created_at
-      );
-      return saleDate.toDateString() === date.toDateString();
-    });
-
-    const amount = daySales.reduce((sum, sale) => {
-      const saleAmount = Number(
-        sale.order?.total_amount ?? sale.amount ?? 0
-      );
-      return sum + Math.max(
-        0,
-        saleAmount - Number(sale.refunded_amount ?? 0)
-      );
-    }, 0);
-
-    return {
-      label: date.toLocaleDateString("en-PH", { weekday: "short" }),
-      amount,
-    };
-  });
+  const weeklySales = data.dailySales.map((day) => ({
+    ...day,
+    label: new Date(`${day.date}T00:00:00`).toLocaleDateString("en-PH", { weekday: "short" }),
+  }));
+  const totalSales = data.grossSales;
 
   const maxDailySales = Math.max(
     ...weeklySales.map((day) => day.amount),
     1
   );
 
-  const recentSales = [...data.sales]
-    .sort((a, b) => {
-      const dateA = new Date(
-        a.order?.created_at ?? a.created_at
-      ).getTime();
-      const dateB = new Date(
-        b.order?.created_at ?? b.created_at
-      ).getTime();
-      return dateB - dateA;
-    })
-    .slice(0, 5);
+  const recentSales = [...data.sales].slice(0, 5);
 
   return (
     <div className="dashboard-content">
@@ -454,9 +477,9 @@ function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
 
       <div className="metrics-grid">
         <MetricCard
-          label="NET SALES"
+          label="GROSS SALES"
           icon="sales"
-          helper="Paid sales less recorded refunds"
+          helper="Paid orders by order date; before refunds"
           value={
             data.salesAccess
               ? `₱${totalSales.toLocaleString("en-PH", {
@@ -470,10 +493,10 @@ function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
         <MetricCard
           label="SALES TRANSACTIONS"
           icon="orders"
-          helper="Unique sales with recorded payment"
+          helper="Paid or refunded orders by order date"
           value={
             data.salesAccess
-              ? uniqueSales.length.toLocaleString("en-PH")
+              ? data.transactionCount.toLocaleString("en-PH")
               : "Restricted"
           }
           loading={loading}
@@ -499,7 +522,7 @@ function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
           <div className="panel-heading">
             <div>
               <h3>Sales performance</h3>
-              <p>Recorded paid sales over the last 7 days</p>
+              <p>Gross sales recorded by order date over the last 7 days</p>
             </div>
             <span className="panel-tag">
               {data.salesAccess ? "LIVE DATA" : "RESTRICTED"}
@@ -509,7 +532,7 @@ function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
           {!data.salesAccess ? (
             <div className="chart-empty">
               <strong>Sales data is restricted</strong>
-              <p>Your account does not have permission to view payment records.</p>
+              <p>Your account does not have permission to view sales reports.</p>
             </div>
           ) : (
             <div className="chart-empty">
@@ -555,7 +578,7 @@ function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
                 ))}
               </div>
               <p>
-                Net sales are calculated from paid sales less recorded refunds.
+                Successful refunds processed in this period: ₱{data.successfulRefunds.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. Refunds use processing date; gross sales use order date.
               </p>
             </div>
           )}
@@ -567,12 +590,14 @@ function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
               <h3>Inventory attention</h3>
               <p>Variants with no available stock</p>
             </div>
-            <button
-              className="text-link"
-              onClick={() => onNavigate("Inventory")}
-            >
-              View inventory <Icon name="arrow" size={14} />
-            </button>
+            {data.stockAccess && (
+              <button
+                className="text-link"
+                onClick={() => onNavigate("Inventory")}
+              >
+                View inventory <Icon name="arrow" size={14} />
+              </button>
+            )}
           </div>
 
           <div className="empty-state compact-empty">
@@ -582,10 +607,14 @@ function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
             <strong>
               {loading
                 ? "Loading inventory..."
-                : `${data.outOfStock.toLocaleString("en-PH")} out-of-stock variants`}
+                : data.stockAccess
+                  ? `${data.outOfStock.toLocaleString("en-PH")} out-of-stock variants`
+                  : "Inventory data is restricted"}
             </strong>
             <p>
-              Based on on-hand stock minus reserved stock.
+              {data.stockAccess
+                ? "Based on on-hand stock minus reserved stock."
+                : "Your account does not have permission to view stock levels."}
             </p>
           </div>
         </section>
@@ -597,19 +626,21 @@ function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
             <h3>Recent transactions</h3>
             <p>Latest recorded payment transactions</p>
           </div>
-          <button
-            className="text-link"
-            onClick={() => onNavigate("Sales & POS")}
-          >
-            View sales <Icon name="arrow" size={14} />
-          </button>
+          {data.paymentAccess && hasPermission(permissions, navigationPermissions["Sales & POS"])
+            ? <button
+                className="text-link"
+                onClick={() => onNavigate("Sales & POS")}
+              >
+                View sales <Icon name="arrow" size={14} />
+              </button>
+            : null}
         </div>
 
-        {!data.salesAccess ? (
+        {!data.paymentAccess ? (
           <div className="table-empty">
             <div>
               <strong>Transaction data is restricted</strong>
-              <p>Your account does not have permission to view payment records.</p>
+              <p>Your account does not have permission to view payment transactions.</p>
             </div>
           </div>
         ) : recentSales.length === 0 ? (
@@ -628,8 +659,8 @@ function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
                 <tr>
                   <th style={{ textAlign: "left", padding: "12px" }}>Order</th>
                   <th style={{ textAlign: "left", padding: "12px" }}>Date</th>
-                  <th style={{ textAlign: "left", padding: "12px" }}>Status</th>
-                  <th style={{ textAlign: "right", padding: "12px" }}>Amount</th>
+                  <th style={{ textAlign: "left", padding: "12px" }}>Payment status</th>
+                  <th style={{ textAlign: "right", padding: "12px" }}>Order total</th>
                 </tr>
               </thead>
               <tbody>
@@ -639,12 +670,10 @@ function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
                       {sale.order?.order_number ?? `Sale #${sale.sale_id}`}
                     </td>
                     <td style={{ padding: "12px" }}>
-                      {new Date(
-                        sale.order?.created_at ?? sale.created_at
-                      ).toLocaleDateString("en-PH")}
+                      {new Date(sale.paid_at ?? sale.created_at).toLocaleDateString("en-PH")}
                     </td>
                     <td style={{ padding: "12px" }}>
-                      {sale.order?.payment_status ?? "Recorded"}
+                      {sale.status ?? "Recorded"}
                     </td>
                     <td style={{ padding: "12px", textAlign: "right" }}>
                       ₱{Number(
@@ -662,27 +691,20 @@ function Dashboard({ onNavigate }: { onNavigate: (page: string) => void }) {
         )}
       </section>
 
-      <div className="quick-links">
-        <button onClick={() => onNavigate("Products")}>
-          <span className="quick-icon"><Icon name="plus" /></span>
-          <span><strong>Products</strong><small>Manage catalog items</small></span>
-          <Icon name="arrow" size={16} />
-        </button>
-        <button onClick={() => onNavigate("Inventory")}>
-          <span className="quick-icon"><Icon name="inventory" /></span>
-          <span><strong>Inventory</strong><small>Review stock levels</small></span>
-          <Icon name="arrow" size={16} />
-        </button>
-        <button onClick={() => onNavigate("Online Orders & Fulfillment")}>
-          <span className="quick-icon"><Icon name="orders" /></span>
-          <span><strong>Online orders</strong><small>Review customer orders</small></span>
-          <Icon name="arrow" size={16} />
-        </button>
-        <button onClick={() => onNavigate("Reports & Analytics")}>
-          <span className="quick-icon"><Icon name="reports" /></span>
-          <span><strong>Reports</strong><small>View business reports</small></span>
-          <Icon name="arrow" size={16} />
-        </button>
+      <div className="quick-links" aria-label="Quick access">
+        {[
+          { page: "Products", label: "Products", description: "Manage catalog items", icon: "plus" as const },
+          { page: "Inventory", label: "Inventory", description: "Review stock levels", icon: "inventory" as const },
+          { page: "Online Orders & Fulfillment", label: "Online orders", description: "Review customer orders", icon: "orders" as const },
+          { page: "Reports & Analytics", label: "Reports", description: "View business reports", icon: "reports" as const },
+        ].filter((item) => hasPermission(permissions, navigationPermissions[item.page] || []))
+          .map((item) => (
+            <button key={item.page} onClick={() => onNavigate(item.page)}>
+              <span className="quick-icon"><Icon name={item.icon} /></span>
+              <span><strong>{item.label}</strong><small>{item.description}</small></span>
+              <Icon name="arrow" size={16} />
+            </button>
+          ))}
       </div>
     </div>
   );
@@ -718,12 +740,11 @@ export default function ManagerialApp({
 }: {
   staffUser: StaffUser;
 }) {
-  console.log("Current staff role:", staffUser.role);
-  console.log("Current staff permissions:", staffUser.permissions);
 
   const [activePage, setActivePage] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [workspaceSearch, setWorkspaceSearch] = useState("");
 
   function navigateToPage(page: string) {
     const requiredPermissions = navigationPermissions[page] || [];
@@ -731,6 +752,8 @@ export default function ManagerialApp({
     if (hasPermission(staffUser.permissions, requiredPermissions)) {
       setActivePage(page);
       setSidebarOpen(false);
+      setSearchOpen(false);
+      setWorkspaceSearch("");
     }
   }
 
@@ -758,9 +781,35 @@ export default function ManagerialApp({
             <div className="breadcrumb"><span>ProGear PH</span><b>/</b><strong>{activePage}</strong></div>
           </div>
           <div className="topbar-actions">
-            {searchOpen && <input className="search-input" autoFocus placeholder="Search workspace..." aria-label="Search workspace" />}
+            {searchOpen && (
+              <div className="workspace-search-wrap">
+                <input
+                  className="search-input"
+                  autoFocus
+                  value={workspaceSearch}
+                  onChange={(event) => setWorkspaceSearch(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") setSearchOpen(false);
+                    if (event.key === "Enter") {
+                      const first = navigation.flatMap((section) => section.items)
+                        .find((item) => item.label.toLowerCase().includes(workspaceSearch.trim().toLowerCase())
+                          && hasPermission(staffUser.permissions, navigationPermissions[item.label] || []));
+                      if (first) navigateToPage(first.label);
+                    }
+                  }}
+                  placeholder="Find a workspace section..."
+                  aria-label="Find a workspace section"
+                />
+                {workspaceSearch.trim() && <div className="workspace-search-results" role="listbox" aria-label="Matching sections">
+                  {navigation.flatMap((section) => section.items)
+                    .filter((item) => item.label.toLowerCase().includes(workspaceSearch.trim().toLowerCase())
+                      && hasPermission(staffUser.permissions, navigationPermissions[item.label] || []))
+                    .map((item) => <button key={item.label} type="button" role="option" onClick={() => navigateToPage(item.label)}><Icon name={item.icon} size={16} />{item.label}</button>)}
+                  {!navigation.flatMap((section) => section.items).some((item) => item.label.toLowerCase().includes(workspaceSearch.trim().toLowerCase()) && hasPermission(staffUser.permissions, navigationPermissions[item.label] || [])) && <p>No accessible sections match.</p>}
+                </div>}
+              </div>
+            )}
             <button className="top-icon" onClick={() => setSearchOpen(!searchOpen)} aria-label="Toggle search"><Icon name="search" /></button>
-            <button className="top-icon notification-button" aria-label="Notifications"><Icon name="bell" /><i /></button>
             <div className="topbar-divider" />
             <div className="account-chip">
               <div className="account-avatar">PG</div>
@@ -782,16 +831,20 @@ export default function ManagerialApp({
         </header>
         <main className="main-content">
           {activePage === "Dashboard" ? (
-            <Dashboard onNavigate={navigateToPage} />
+            <Dashboard onNavigate={navigateToPage} permissions={staffUser.permissions} />
           ) : activePage === "Products" ? (
             <ProductsPage
               canCreate={hasPermission(
                 staffUser.permissions,
                 ["products.create"]
               )}
+              canUpdate={hasPermission(
+                staffUser.permissions,
+                ["products.update"]
+              )}
             />
           ) : activePage === "Inventory" ? (
-            <InventoryPage />
+            <InventoryPage permissions={staffUser.permissions} />
           ) : activePage === "Sales & POS" ? (
             <POSPage />
           ) : activePage === "Payments & Refunds" ? (
@@ -807,7 +860,9 @@ export default function ManagerialApp({
           ) : activePage === "Staff & Permissions" ? (
             <StaffPage permissions={staffUser.permissions} />
           ) : activePage === "Reports & Analytics" ? (
-            <ReportsPage />
+            <ReportsPage permissions={staffUser.permissions} />
+          ) : activePage === "Settings" ? (
+            <SettingsPage canUpdate={hasPermission(staffUser.permissions, ["settings.update"])} />
           ) : (
             <ModulePlaceholder page={activePage} />
           )}

@@ -27,6 +27,7 @@ from backend.routers import reports
 from backend.routers import wishlist
 from backend.routers import reviews
 from backend.routers import loyalty
+from backend.routers import settings
 
 
 @asynccontextmanager
@@ -90,6 +91,7 @@ app.include_router(reports.router)
 app.include_router(wishlist.router)
 app.include_router(reviews.router)
 app.include_router(loyalty.router)
+app.include_router(settings.router)
 
 
 @app.get("/")

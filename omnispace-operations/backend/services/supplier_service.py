@@ -7,7 +7,7 @@ from backend.supabase_client import admin_supabase
 from backend.schemas.supplier import (
     SupplierCreate,
     SupplierUpdate,
-    SupplierStatusUpdate
+    SupplierStatusUpdate,
 )
 
 logger = logging.getLogger(__name__)
@@ -24,18 +24,13 @@ def get_suppliers(active_only=False):
 
     except Exception:
         logger.exception("Supplier retrieval failed")
-        raise HTTPException(
-            status_code=500,
-            detail="Unable to retrieve suppliers."
-        )
+        raise HTTPException(status_code=500, detail="Unable to retrieve suppliers.")
 
 
 def create_supplier(supplier: SupplierCreate):
     try:
         response = (
-            admin_supabase.table("suppliers")
-            .insert(supplier.model_dump())
-            .execute()
+            admin_supabase.table("suppliers").insert(supplier.model_dump()).execute()
         )
 
         return response.data[0]
@@ -44,15 +39,12 @@ def create_supplier(supplier: SupplierCreate):
         logger.exception("Supplier creation failed")
         raise HTTPException(
             status_code=400,
-            detail="Unable to create supplier. Check the supplied information."
+            detail="Unable to create supplier. Check the supplied information.",
         )
 
     except Exception:
         logger.exception("Supplier creation failed")
-        raise HTTPException(
-            status_code=500,
-            detail="Unable to create supplier."
-        )
+        raise HTTPException(status_code=500, detail="Unable to create supplier.")
 
 
 def update_supplier(supplier_id: int, supplier: SupplierUpdate):
@@ -61,8 +53,7 @@ def update_supplier(supplier_id: int, supplier: SupplierUpdate):
 
         if not changes:
             raise HTTPException(
-                status_code=400,
-                detail="No supplier information provided."
+                status_code=400, detail="No supplier information provided."
             )
 
         response = (
@@ -73,10 +64,7 @@ def update_supplier(supplier_id: int, supplier: SupplierUpdate):
         )
 
         if not response.data:
-            raise HTTPException(
-                status_code=404,
-                detail="Supplier not found."
-            )
+            raise HTTPException(status_code=404, detail="Supplier not found.")
 
         return response.data[0]
 
@@ -84,16 +72,10 @@ def update_supplier(supplier_id: int, supplier: SupplierUpdate):
         raise
     except Exception:
         logger.exception("Supplier update failed")
-        raise HTTPException(
-            status_code=500,
-            detail="Unable to update supplier."
-        )
+        raise HTTPException(status_code=500, detail="Unable to update supplier.")
 
 
-def update_supplier_status(
-    supplier_id: int,
-    status_data: SupplierStatusUpdate
-):
+def update_supplier_status(supplier_id: int, status_data: SupplierStatusUpdate):
     try:
         response = (
             admin_supabase.table("suppliers")
@@ -103,10 +85,7 @@ def update_supplier_status(
         )
 
         if not response.data:
-            raise HTTPException(
-                status_code=404,
-                detail="Supplier not found."
-            )
+            raise HTTPException(status_code=404, detail="Supplier not found.")
 
         return response.data[0]
 
@@ -114,7 +93,4 @@ def update_supplier_status(
         raise
     except Exception:
         logger.exception("Supplier status update failed")
-        raise HTTPException(
-            status_code=500,
-            detail="Unable to update supplier status."
-        )
+        raise HTTPException(status_code=500, detail="Unable to update supplier status.")
