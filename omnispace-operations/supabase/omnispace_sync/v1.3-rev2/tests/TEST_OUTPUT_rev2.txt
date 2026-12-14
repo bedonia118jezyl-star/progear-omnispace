@@ -1,0 +1,173 @@
+schema: <ProGear schema_export_20261214_updated.sql, prepared for plain PostgreSQL 16>
+010:    <package>/sql/010_progear_change_tracking.sql
+020:    <package>/sql/020_omnispace_api_adapter.sql
+030:    <package>/sql/030_omnispace_sync_access.sql
+
+PASS  EARLIER 020, for comparison: on the online sale s1 it sends tax 0.00, shipping 0.00 and channel null (the faults this version fixes)
+PASS  EARLIER 020, for comparison: it spreads s3's brand-only discount over the other brand's line too
+PASS  pre-flight 2.1 (shipped file) finds the 13 tables
+PASS  pre-flight 2.2 finds the 9 columns
+PASS  pre-flight 2.3 lists only allowed statuses
+PASS  pre-flight 2.4 finds nothing of OmniSpace installed
+PASS  pre-flight 2.5 lists exactly the sale whose line discounts do not add up (s4, which 020 then withholds)
+PASS  010 rev2 installs on ProGear's live schema export of 14 Dec 2026 with fictional sales already present
+PASS  020 rev2 installs after 010 rev2
+PASS  010 changes no existing value (sales, sale_items, returns, stock, and ProGear's own updated_at on products and stock)
+PASS  010 adds only its 6 columns, 6 triggers and 2 indexes to public (everything else identical, ProGear's triggers enabled as before)
+PASS  010 adds updated_at to exactly the 6 tables in the onboarding doc
+PASS  acceptance 4.3 (shipped file) returns the 8 expected rows
+PASS  010 backfill: an existing sale's change time is its order time (s2)
+PASS  010 backfill: a return's change time is its latest recorded time (r1: approved_at)
+PASS  010's trigger stamps an edited row (product_variants.updated_at moves to now)
+PASS  010 leaves ProGear's own trigger working: products.updated_at still set by trg_omnispace_set_updated_at
+PASS  010 leaves ProGear's own triggers working: a new variant still gets its stock rows (initialize_variant_inventory)
+PASS  010 run a second time stops with a clear message and changes nothing
+PASS  020 runs a second time without error and changes nothing
+PASS  030 (unchanged since v1.3) installs on top of 020 rev2, twice
+PASS  020 and 030 change nothing in public (columns, constraints, triggers, functions, policies, grants)
+PASS  acceptance 4.1 (shipped file): meta shows every value the onboarding doc lists
+PASS  acceptance 4.4 (shipped file) runs and lists the withheld records by entity and reason, and lines without cost by entity
+PASS  meta is valid against the contract schema
+PASS  meta declares PSG, contract 1.3, adapter 1.3-rev2, tax exclusive, returns and channel supported, no expenses/targets/history
+PASS  order_lines: every page and record valid; contract page and sequence checks pass
+PASS  order_lines: contract row rules pass (no DISCOUNT_EXCEEDS_GROSS)
+PASS  order_lines: exactly the expected 91 lines are sent
+PASS  order_lines: order number, variant, quantity and unit price match the sale rows
+PASS  order_lines: line_no follows sale_items.id within each sale
+PASS  order_lines: each line's discount is what ProGear's checkout trigger stored (independent re-implementation)
+PASS  order_lines: each line's discount equals sale_items.discount_amount in the database, unchanged
+PASS  order_lines: a brand-scoped code (s3) is shared only by that brand's lines; the other line gets 0.00
+PASS  order_lines: a department-scoped code (s15) goes wholly to the Footwear line
+PASS  order_lines: shipping (delivery fee) split by largest remainder weighted by line gross
+PASS  order_lines: tax split by largest remainder weighted by line net plus its shipping share
+PASS  order_lines: per sale, line discounts, shipping and tax add up exactly to sales.discount, delivery_fee, tax_amount
+PASS  order_lines: the online order s1 (delivery 150.00, discount 150.00 stored as 97.82 + 52.18, tax 552.00) is sent with its real tax and shipping
+PASS  order_lines: a tie (two equal lines, s6): the stored 0.01 discount sits on line 2, the odd centavo of shipping on line 1
+PASS  order_lines: a zero-value order (s7) splits its delivery fee by quantity and still adds up
+PASS  order_lines: status map Pending/Confirmed/Processing/Ready for Pickup/Completed/Cancelled (P4)
+PASS  order_lines: channel_type is sales_channel; a NULL channel (s5) is sent as null
+PASS  order_lines: payment_method from sales.payment_method
+PASS  order_lines: order_ts is order_date in UTC with milliseconds (s6 placed 23:59:59.999 Manila)
+PASS  order_lines: customer_ref is PSG-CUST-<id> for a customer and null for a walk-in guest (P6)
+PASS  order_lines: unit cost is the FIFO cost per unit at_sale when the layers cover the whole line, else null and not_tracked
+PASS  order_lines: s1's two-layer line costs (300.00 + 320.01) / 2 = 310.01; s15's three units 313.34; s2's half-costed line is null
+PASS  order_lines: a cost of 0.00 is never sent for an unknown cost (7.4)
+PASS  order_lines: discount tracked, PHP, product_identity known
+PASS  order_lines: no name, e-mail, phone, address or note text appears in the data
+PASS  order_lines: every line of a sale carries the same change time (the sale's latest change)
+PASS  order_lines: many rows share one change time (a real test of key-based paging)
+PASS  order_lines: limit 1 returns the same rows in the same order
+PASS  order_lines: limit 2 returns the same rows in the same order
+PASS  order_lines: limit 7 returns the same rows in the same order
+PASS  order_lines: limit 1000 returns the same rows in the same order
+PASS  order_lines: pages are identical to the contract's reference pager (serve())
+PASS  withheld: line discounts not adding up (s4: code capped at 1500.00 of 2000.00), refused tax (s12) and a 66-character order number (s13) are listed, and only they
+PASS  order_lines: no line is sent as a deletion (rev2 has no exclusion list or deletion log; s11 is sent normally)
+PASS  withheld: v_withheld carries net_amount (line gross minus stored discount) for acceptance check 4.4
+PASS  returns: pages and records valid; page and sequence checks pass
+PASS  returns: one record per return line, except the return whose refund is above the returned subtotal
+PASS  returns: refund split over the return's lines by the returned items' subtotal (r2: 333.33 + 666.67)
+PASS  returns: refund split by discounted line value (r7: 2700.00 and 800.00 share 1000.00 as 771.43 + 228.57)
+PASS  returns: a refund of exactly the line's discounted value (r1: 2902.18) is sent, with keys linking to the sale line
+PASS  returns: Approved and Completed count; Pending and Rejected returns are sent with is_deleted true
+PASS  returns: reason is ProGear's fixed category (return_reason), never the customer's free text
+PASS  returns: tax_refunded 0.00, restocked from return_items.restock, channel from the sale
+PASS  returns: returned_at is approved_at (r1: request + 2 h), or return_date when approved_at is not set (r2)
+PASS  returns: no customer text (reason with a name and phone) appears
+PASS  withheld: the return refunding more than its items' subtotal is listed (REFUND_EXCEEDS_RETURNED_SUBTOTAL)
+PASS  products: pages and records valid; page and sequence checks pass
+PASS  products: one record per variant
+PASS  products: name with size, colour and material; department as category; brand; SKU; list price
+PASS  products: standard cost = the latest cost layer by received_at (4001: 2000.00 of 20 Nov, not 1800.00 of 1 Nov), else not_tracked
+PASS  products: is_active false for an inactive variant
+PASS  inventory_snapshots: pages and records valid; page and sequence checks pass
+PASS  inventory_snapshots: one per variant, stock summed over both locations
+PASS  inventory_snapshots: snapshot_date is today in Manila; reorder_level null; cost as in products
+PASS  inventory_snapshots: stock unchanged for two days still carries today's Manila day start (midnight rollover)
+PASS  control_totals: pages and records valid; page and sequence checks pass
+PASS  control_totals: per Manila date, Completed lines and gross minus discount, no tax or delivery (7.1, R8)
+PASS  control_totals: sent lines reconcile exactly on every date except the one holding withheld sales (12 Dec)
+PASS  control_totals: Manila day boundary: s6 (23:59:59.999) counts on 10 Dec, s14 (00:00:00.000) on 11 Dec
+PASS  control_totals: s11 (11 Dec) is counted like any other sale
+PASS  expenses: an empty, valid page (declared false in meta)
+PASS  targets: an empty, valid page (declared false in meta)
+PASS  errors: all 17 malformed requests give the contract's error code
+PASS  errors: they carry SQLSTATE PT400, which the Data API returns as HTTP 400
+PASS  errors: a 64-character after_key is accepted
+PASS  requests: updated_until defaults to now minus 60 seconds
+PASS  030: the allow-listed sync user reads a page through omnispace_sync.get_page
+PASS  030: the sync user reads meta through omnispace_sync.meta
+PASS  030: any other signed-in user is refused
+PASS  030: anon cannot call the gateway
+PASS  020: anon cannot call omnispace_api.get_page directly
+PASS  020/010: anon cannot read omnispace_api.v_order_lines
+PASS  020/010: anon cannot read omnispace_api.v_withheld
+PASS  020/010: anon cannot read omnispace_api.config
+PASS  020: authenticated cannot call omnispace_api.get_page directly
+PASS  020/010: authenticated cannot read omnispace_api.v_order_lines
+PASS  020/010: authenticated cannot read omnispace_api.v_withheld
+PASS  020/010: authenticated cannot read omnispace_api.config
+PASS  020: service_role cannot call omnispace_api.get_page directly
+PASS  020/010: service_role cannot read omnispace_api.v_order_lines
+PASS  020/010: service_role cannot read omnispace_api.v_withheld
+PASS  020/010: service_role cannot read omnispace_api.config
+PASS  no API role holds any privilege on an omnispace_api table or view
+PASS  meta() and get_page() are SECURITY DEFINER with an empty search_path
+PASS  no omnispace_api function is executable by anon, authenticated or service_role
+PASS  020: omnispace_reader exists, cannot sign in, may run meta() and get_page() only, and holds no table rights
+PASS  acceptance 4.2 (onboarding doc) returns: sync email, false, 1, 0
+PASS  acceptance 4.5: authenticated (not allow-listed) gets 'OmniSpace sync access denied'
+PASS  acceptance 4.5: anon gets 'permission denied for schema omnispace_sync'
+PASS  incremental: editing one line re-sends every line of its sale (its shipping and tax shares change)
+PASS  incremental: s1's stored discounts, shipping and tax still add up to the sale's amounts
+PASS  incremental: a status change (s9 Pending -> Completed) re-sends the sale as Completed
+PASS  incremental: a cancelled sale (s16) is re-sent as Cancelled
+PASS  incremental: a cost layer recorded later re-sends the line, now at_sale (1800.00 + 2000.00) / 2 = 1900.00
+PASS  incremental: a cost layer on one line re-sends its sibling too (s2)
+PASS  incremental: editing a code's product list changes no stored discount, so s3 is not re-sent
+PASS  incremental: untouched sales are not re-sent
+PASS  incremental: a variant price change re-sends that product (product_variants.updated_at from 010)
+PASS  incremental: a return moved from Pending to Approved is re-sent as counted, returned_at = the approval time ProGear sets
+PASS  incremental: a second partial refund re-sends the return with the new split (1200.00 = 400.00 + 800.00)
+PASS  incremental: a corrected return category is re-sent
+PASS  incremental: a change to a returned sale line re-sends its return lines (their refund split reads it)
+PASS  incremental: a stock change re-sends that variant's snapshot with the new sum
+PASS  incremental: 10 Dec (line edited, cost added), 11 Dec (s9 completed) and 12 Dec (s16 cancelled) totals are re-sent and correct
+PASS  incremental: dates with no change (1-9 Dec) are not re-sent
+PASS  incremental: cancelling every sale of one day (2026-12-08) re-sends that day's total as 0 lines and 0.00
+PASS  incremental: a sync starting after the edits returns nothing new
+PASS  rollback: 010's rollback refuses while the adapter is installed, and changes nothing
+PASS  rollback: 020's rollback refuses while 030 is installed
+PASS  rollback: 030, then 020, then 010 rollback files run without error
+PASS  rollback: ProGear's schema is back exactly as before 010
+PASS  rollback: no omnispace_api, omnispace_sync or omnispace_reader is left
+PASS  rollback: the rollback files change no ProGear data (sales, lines, returns, products, stock)
+PASS  rollback: the onboarding doc's manual removal (drop both schemas, drop role) then the 010 rollback also restores the schema exactly
+
+140 passed, 0 failed
+
+Mutation check: each deliberately broken copy of 020 must be caught by at least one check
+CAUGHT  line discounts recomputed instead of read   [13 checks failed, e.g. order_lines: exactly the expected 91 lines are sent]
+CAUGHT  mismatched line discounts sent   [3 checks failed, e.g. order_lines: exactly the expected 91 lines are sent]
+CAUGHT  tax sent as 0.00   [5 checks failed, e.g. order_lines: tax split by largest remainder weighted by line net plus its shipping share]
+CAUGHT  tax weights ignore shipping   [6 checks failed, e.g. order_lines: exactly the expected 91 lines are sent]
+CAUGHT  shipping capped at the line's gross   [5 checks failed, e.g. order_lines: exactly the expected 91 lines are sent]
+CAUGHT  channel sent as null   [1 checks failed, e.g. order_lines: channel_type is sales_channel; a NULL channel (s5) is sent as null]
+CAUGHT  raw customer id as customer_ref   [1 checks failed, e.g. order_lines: customer_ref is PSG-CUST-<id> for a customer and null for a walk-in guest (P6)]
+CAUGHT  partly costed line sent as at_sale   [2 checks failed, e.g. order_lines: unit cost is the FIFO cost per unit at_sale when the layers cover the whole line, else null and not_tracked]
+CAUGHT  Pending returns counted   [1 checks failed, e.g. returns: Approved and Completed count; Pending and Rejected returns are sent with is_deleted true]
+CAUGHT  refund above the returned subtotal sent   [2 checks failed, e.g. returns: one record per return line, except the return whose refund is above the returned subtotal]
+CAUGHT  refund split by undiscounted value   [1 checks failed, e.g. returns: refund split by discounted line value (r7: 2700.00 and 800.00 share 1000.00 as 771.43 + 228.57)]
+CAUGHT  returned_at is the request time   [2 checks failed, e.g. returns: returned_at is approved_at (r1: request + 2 h), or return_date when approved_at is not set (r2)]
+CAUGHT  return reason sent as null   [2 checks failed, e.g. returns: reason is ProGear's fixed category (return_reason), never the customer's free text]
+CAUGHT  product cost from the oldest layer   [2 checks failed, e.g. products: standard cost = the latest cost layer by received_at (4001: 2000.00 of 20 Nov, not 1800.00 of 1 Nov), else not_tracked]
+CAUGHT  a line's stamp ignores its sibling lines   [2 checks failed, e.g. incremental: editing one line re-sends every line of its sale (its shipping and tax shares change)]
+CAUGHT  a cost layer added later does not re-send   [2 checks failed, e.g. incremental: a cost layer recorded later re-sends the line, now at_sale (1800.00 + 2000.00) / 2 = 1900.00]
+CAUGHT  a return ignores changes to its sale lines   [1 checks failed, e.g. incremental: a change to a returned sale line re-sends its return lines (their refund split reads it)]
+CAUGHT  meta without adapter_version   [2 checks failed, e.g. acceptance 4.1]
+CAUGHT  v_withheld without net_amount   [2 checks failed, e.g. acceptance 4.4]
+CAUGHT  hour 24 accepted   [1 checks failed, e.g. errors: all 17 malformed requests give the contract's error code]
+CAUGHT  no midnight rollover for stock   [1 checks failed, e.g. inventory_snapshots: stock unchanged for two days still carries today's Manila day start (midnight rollover)]
+
+21 of 21 broken versions caught
+EXIT 0  (run on PostgreSQL 16, 15 Dec 2026 Manila time)
