@@ -17,10 +17,6 @@ These checks were run in the staging SQL Editor only. Production was not changed
 | 2.5 Discount reconciliation | `Success. No rows returned` | Pass for the empty staging dataset; no synthetic sales were added. |
 | 2.6 Auth signup trigger | Initial result: 0 rows. After the schema restore, the staging `auth.users` trigger was absent. | Recreated only in staging, matching production exactly: `on_auth_user_customer_profile_sync AFTER INSERT OR UPDATE OF email ON auth.users FOR EACH ROW EXECUTE FUNCTION sync_customer_auth_profile()`. The function came from the Dec 14 export. Rerun returned one row: `on_auth_user_customer_profile_sync`, `sync_customer_auth_profile`. Production trigger/function were not changed. |
 
-## Next staging steps
+## Follow-up
 
-1. Run the exact v1.3-rev2 files 010, 020, and 030, in order, one at a time; capture each success or stop on error.
-2. Before creating the dedicated staging sync Auth user, verify its chosen email has zero matches in both `public.customers` and `auth.users`.
-3. Create the staging Auth user with Auto Confirm and no metadata, then allow-list it. Keep its customer row and the signup trigger unchanged.
-4. Expose only `omnispace_sync` in the staging Data API, then run acceptance checks 4.1-4.5. Check 4.6 requires a screenshot of the exposed-schema setting. No acceptance run or permission exposure has been done yet.
-5. The package acceptance file includes checks 4.1-4.5; the onboarding requirements define 4.6 as a screenshot. Follow both sources.
+Staging installation and acceptance checks have since been completed. See [REV2_STAGING_ACCEPTANCE_2026-12-15.md](REV2_STAGING_ACCEPTANCE_2026-12-15.md) for the exact script outcomes, sync-user verification, Data API exposure and acceptance results. The package's SQL file covers 4.1-4.5; the onboarding requirements define 4.6 as a screenshot. The saved settings were visually captured during the setup session and show `omnispace_sync` exposed while `omnispace_api` remains unexposed.
