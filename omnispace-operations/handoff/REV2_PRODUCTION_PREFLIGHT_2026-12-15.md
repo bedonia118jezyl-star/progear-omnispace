@@ -4,7 +4,7 @@
 **Project:** ProGear PH Sports Center (`chirlzxkhscwfjhkwqug`, production; Tokyo region)
 **Package considered:** OmniSpace v1.3-rev2
 
-All production database checks in this note were read-only. No production migration, user, allowlist, exposure, or business-data changes were made.
+All production database checks in this note were read-only. No production migration, sync user, allowlist, exposed-schema, or business-data changes were made. The one Data API hardening setting change is recorded below.
 
 ## Preflight results
 
@@ -21,6 +21,6 @@ All production database checks in this note were read-only. No production migrat
 
 The Supabase dashboard reports that this production project is on the Free plan, which does not include built-in database backups. No production backup was taken as part of these read-only checks. Before the first production mutation, arrange and verify a restorable backup (for example, a local logical dump kept outside the repository), including confirming its file integrity. Do not put the dump or database credentials in Git.
 
-The required staging-first validation is complete: the exact v1.3-rev2 package was installed in staging, and acceptance checks 4.1-4.6 passed. Production installation and sync-user setup remain pending the verified backup and a deliberate change window. The production Data API settings were opened read-only; this review did not change them.
+The required staging-first validation is complete: the exact v1.3-rev2 package was installed in staging, and acceptance checks 4.1-4.6 passed. Production installation and sync-user setup remain pending the verified backup and a deliberate change window. Production Data API review found `Automatically expose new tables` enabled and 0 of 53 current tables exposed. The automatic-exposure setting was turned off and saved; current table exposure remains 0 of 53.
 
 No synthetic sales or seed data were added. The approved OmniSpace history scope remains verified sales from 20 December 2025 onward; the package does not create historical records.
