@@ -47,7 +47,7 @@ const departmentImage = (name: string) => {
 };
 
 export default function CustomerPage() {
-  const [token, setToken] = useState<string | null>(null);
+  const [sessionToken, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [recoveringPassword, setRecoveringPassword] = useState(false);
@@ -95,16 +95,18 @@ export default function CustomerPage() {
   const [reviewDraft, setReviewDraft] = useState<{ product_id: number; sale_item_id: number; rating: number; review_text: string } | null>(null);
   const [notice, setNotice] = useState("");
 
+  const token = profile ? sessionToken : null;
   const request = useCallback(async <T,>(path: string, init: RequestInit = {}, requireAuth = true): Promise<T> => {
     if (!API_URL) throw new Error("The customer API URL is not configured.");
     const response = await fetch(`${API_URL}${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", ...(requireAuth && token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers },
+      headers: { "Content-Type": "application/json", ...(requireAuth && sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}), ...init.headers },
     });
     const data = await response.json().catch(() => ({}));
+    if (path === "/customers/me" && response.status === 403) throw new Error("Sign in with a customer account to shop. Staff accounts use the managerial portal.");
     if (!response.ok) throw new Error(data.detail || data.message || "That request could not be completed.");
     return data as T;
-  }, [token]);
+  }, [sessionToken]);
 
   const currentToken = useRef<string | null>(null);
   useEffect(() => {
@@ -247,10 +249,10 @@ export default function CustomerPage() {
   }, [loadCatalog]);
 
   const loadAccountData = useCallback(async () => {
-    if (!token) { setProfile(null); setOrders([]); setWishlist([]); setLoyalty(null); return; }
+    if (!sessionToken) { setProfile(null); setOrders([]); setWishlist([]); setLoyalty(null); return; }
     try {
       const profileData = await request<{ id: number; full_name: string; email: string; phone?: string | null; address?: string | null }>("/customers/me");
-      if (currentToken.current !== token) return;
+      if (currentToken.current !== sessionToken) return;
       setProfile(profileData); setProfileForm({ full_name: profileData.full_name || "", phone: profileData.phone || "", address: profileData.address || "" });
       setCheckoutForm((current) => ({ ...current, shipping_address: current.shipping_address || profileData.address || "" }));
       const [ordersData, wishlistData, loyaltyData, transactionsData] = await Promise.all([
@@ -259,11 +261,11 @@ export default function CustomerPage() {
         request<{ account: { points_balance: number; points_debt?: number }; redemption_value: number }>("/loyalty/account"),
         request<{ items: Array<{ transaction_type: string; points_change: number; description?: string; created_at: string }> }>("/loyalty/transactions"),
       ]);
-      if (currentToken.current !== token) return;
+      if (currentToken.current !== sessionToken) return;
       setOrders(ordersData.orders || []); setWishlist((wishlistData.items || []).map((item) => item.product));
       setLoyalty({ ...loyaltyData.account, redemption_value: loyaltyData.redemption_value }); setLoyaltyTransactions(transactionsData.items || []);
-    } catch (err) { if (currentToken.current === token) setNotice(err instanceof Error ? err.message : "Unable to load your account."); }
-  }, [request, token]);
+    } catch (err) { if (currentToken.current === sessionToken) setNotice(err instanceof Error ? err.message : "Unable to load your account."); }
+  }, [request, sessionToken]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void loadAccountData(), 0);
