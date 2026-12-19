@@ -1,0 +1,447 @@
+{
+  "title": "ProGear OP-06B Release Candidate Migration Manifest",
+  "date": "2026-12-18",
+  "docker_context": "desktop-linux",
+  "docker_server_version": "29.10.1",
+  "docker_container_counts": {
+    "total": 55,
+    "running": 18
+  },
+  "successor_service_containers": [
+    "supabase_auth_progear-local-reconstruction",
+    "supabase_rest_progear-local-reconstruction",
+    "supabase_kong_progear-local-reconstruction",
+    "supabase_db_progear-local-reconstruction",
+    "supabase_inbucket_progear-local-reconstruction",
+    "supabase_pg_meta_progear-local-reconstruction"
+  ],
+  "local_api_health": {
+    "auth": 200,
+    "postgrest": 200
+  },
+  "local_app_health": {
+    "fastapi_8000": "stopped",
+    "frontend_3004": "stopped"
+  },
+  "supabase_cli_version": "3.6.0 via npx",
+  "local_cli_project_config": "BLOCKED: no standard config.toml; only discovered linked project-ref is production",
+  "lifecycle_commands_run": false,
+  "local_profiles": {
+    "frontend": "../../.env.local.reconstruction",
+    "backend": "../.env.local.reconstruction",
+    "credentials_written": false
+  },
+  "target": "isolated local successor progear-local-reconstruction",
+  "active_migration_count": 70,
+  "active_migrations": [
+    {
+      "file": "202611260001_create_departments.sql",
+      "sha256": "7AB6F89ECD0B7B5F15D5649B009648D8DD0A4C740035DF67C9E65E81969340B2"
+    },
+    {
+      "file": "202611260002_create_activities.sql",
+      "sha256": "2E430988580FDADE8F1A5C7F46CB9917DFD98958C538AF6523C23A552DDB6342"
+    },
+    {
+      "file": "202611260003_create_product_catalog.sql",
+      "sha256": "965667FDACADE1E3C030CF2185933687EF0156B9892E51A4D95C1E0A86DEC69D"
+    },
+    {
+      "file": "202611260004_create_inventory_purchasing.sql",
+      "sha256": "E8058A7459FE7504C063B0818D540CF9A013E7B6BD0D6EAC414B9FB4239AEC1B"
+    },
+    {
+      "file": "202611260005_create_sales_customers_returns.sql",
+      "sha256": "6C3AA0B341BCE374B53B58C5230D27D675622F71F7E945A771644CE069459D73"
+    },
+    {
+      "file": "202611260006_create_staff.sql",
+      "sha256": "DA3F5B674E834EDEE2C3647A56E9D2DDF981087E352E6CE47B6A7CDB38E6D96C"
+    },
+    {
+      "file": "202612060007_link_staff_to_auth_users.sql",
+      "sha256": "3836B5F6B275CC971C554DE96EBEF7F2334D689ED43945539D61A04B62233EDE"
+    },
+    {
+      "file": "202612060008_link_customers_to_auth_users.sql",
+      "sha256": "A5DB2E114C14476EA1018F0096C4E82ADAB03BC4E0EB42217690CC66C28C1799"
+    },
+    {
+      "file": "202612060009_enable_rls_and_policies.sql",
+      "sha256": "17FE3948261E1483DCBDF24494E1AD767C5D42F19DB526D3E6A3D849538E67BB"
+    },
+    {
+      "file": "202612090010_create_product_rpc.sql",
+      "sha256": "492138FCF6BCAE58D374DE8253C27F77050DFA94FA56B8DF514979231F10AA67"
+    },
+    {
+      "file": "202612090011_create_update_product_rpc.sql",
+      "sha256": "3ADC99A8E3FCF7C9C8B1309374449EBF04858B075F46A9AB153475139E289019"
+    },
+    {
+      "file": "202612100012_create_location_based_inventory.sql",
+      "sha256": "59994ECAEE772776B506C2499EEA6CA4AC38D27E9DAE7E143F5F4F2440764B91"
+    },
+    {
+      "file": "202612100013_create_purchase_receiving_and_fifo.sql",
+      "sha256": "BF51875B7B6B9929825B34B97CB005F86AF3C5F10947E651A926126BF91C7391"
+    },
+    {
+      "file": "202612110014_create_sales_foundation.sql",
+      "sha256": "A1FD57D08DBEF3A9870C9638BD65A4BE0D421DE1D4E7E3DE0FF2A7601C8669D7"
+    },
+    {
+      "file": "202612110015_create_discount_foundation.sql",
+      "sha256": "A73D70776363960DB6C283BA67A1198DE3747320349E043F0BBAE167707E4EC0"
+    },
+    {
+      "file": "202612110016_create_online_order_transaction.sql",
+      "sha256": "DA78E7FE1CB9A1041126F429E57DFE6D64F7A906D7D1B5D5313EA1E616637C5E"
+    },
+    {
+      "file": "202612110017_bulk_product_import.sql",
+      "sha256": "B19FE0508B6664E591B15C5429FBFDAF4857DADD222F63C0E429F6500041B7B2"
+    },
+    {
+      "file": "202612110018_inventory_adjustements_transfer.sql",
+      "sha256": "D889B078EB7A214E1647B257BE89F0683111B348178B39963A0D0FDBD0BF3985"
+    },
+    {
+      "file": "202612110019_purchase_order_workflows.sql",
+      "sha256": "72BDE489DF36C1FF1DE9262C3A61B499C84AC5E482CE0826C8FBED6E36CCF310"
+    },
+    {
+      "file": "202612110020_pos_transactions.sql",
+      "sha256": "0165B05FD19E590A3BABF598714AF1E353D4B59E30A4358DEE68F452C8E9A987"
+    },
+    {
+      "file": "202612110021_create_sale_item_cost_layers.sql",
+      "sha256": "1349FE1BF3DA81112FC799759634F91B38EEA18F41D9454A58FA98C42DCFA9FA"
+    },
+    {
+      "file": "202612110022_create_returns_refunds_workflow.sql",
+      "sha256": "CB8FF912B6A07B6A7EB9CE8B8F10A15150C23D5AE7534777704E3E82DE5A61F1"
+    },
+    {
+      "file": "202612110023_process_refunds_and_restock_returns.sql",
+      "sha256": "F4844CC68C92C0F63A654A536FDB2995DEE8E918EA5C60F122DFEBCC13BC06DC"
+    },
+    {
+      "file": "202612110024_return_receiving_inspection.sql",
+      "sha256": "C78724828CBA6F531BB9DAB19A1672C4F0B6D434ECF7FDD0EE490F19AD16F5EC"
+    },
+    {
+      "file": "202612110025_process_return_disposition.sql",
+      "sha256": "0081621AAAFC263F83BC3E82CE1B7A36273126989B91BFCA4AEFF87C492B0D03"
+    },
+    {
+      "file": "202612120015_update_create_product_rpc_variant_attributes.sql",
+      "sha256": "C657F722B5C278A4C87CD998720644D72981476EF94C00B1B172240EFC0A74E2"
+    },
+    {
+      "file": "202612120026_supplier_return_claim_lifecycle.sql",
+      "sha256": "3C2CCA6CB37136A76D98C6C409E9E17D1364993FD46CC7002A550DB15DB97881"
+    },
+    {
+      "file": "202612120027_online_payment_lifecycle.sql",
+      "sha256": "DBF3A3945961CA54F9107DA7242C00223B53EC1470DF706A2C73E39A2A50E738"
+    },
+    {
+      "file": "202612120028_create_order_fulfillment_workflows.sql",
+      "sha256": "DA93E26E86CB759118244881B5E266CC770F06A68CEB13644757AFA4DD684265"
+    },
+    {
+      "file": "202612120029_create_staff_payment_collection.sql",
+      "sha256": "B2E1B7EEA8C3FEB41FD104B7970E7B6EFA1BEDA0679F99FE15C1F8334565BD1B"
+    },
+    {
+      "file": "202612120030_create_order_cancellation_workflow.sql",
+      "sha256": "992AE4E8934C29577D79314F2EA33B0CA73BA872149126C993FA11322A9DA0E1"
+    },
+    {
+      "file": "20261213001_create_bulk_create_products.sql",
+      "sha256": "F93166DEAA5CBD78ED3E38664F0B237CD4302C35DA12BE371EE14D10F9879854"
+    },
+    {
+      "file": "20261213002_add_staff_store_assignment.sql",
+      "sha256": "4899886998832164B8F444FFEAB05614A67E443089FA1D001E98C3CBFA7AD1C0"
+    },
+    {
+      "file": "20261214000_restore_public_rls_ddl_event_trigger.sql",
+      "sha256": "121C38913E96858F637FB1E48B851A6EA889C60533200DFCA9FAA84AD294BA73"
+    },
+    {
+      "file": "20261214001_create_customer_wishlists.sql",
+      "sha256": "999DA1C63E325BB99C5D370CAA3C0FA40AA835C1CAD64EE9277E5EB81B62F1CE"
+    },
+    {
+      "file": "20261214002_create_product_reviews.sql",
+      "sha256": "5CBD59B0CBB7692F113802E698398EB8EB2079CADB074B4D81782760EF35423B"
+    },
+    {
+      "file": "20261214003_create_customer_loyalty.sql",
+      "sha256": "6CF762A50662F639044389D8448E675215F3F318B6F9498D3AE00ED1671C668C"
+    },
+    {
+      "file": "20261214004_create_loyalty_earning_trigger.sql",
+      "sha256": "10148E257069AE06B28BAC29B9ECB858785683619ED26640415D37769ED5A3F4"
+    },
+    {
+      "file": "20261214005_create_loyalty_refund_reversal.sql",
+      "sha256": "0DD6D42F609C60F9EAF5F9C0A00105809EFD0A7B0495F14D9C4075044D1B3D0B"
+    },
+    {
+      "file": "20261214006_add_loyalty_points_debt.sql",
+      "sha256": "6AFD39A6EF7C5174F83AFBA071705A8F2297BC86D4D17D3CB6CF171E39ADA501"
+    },
+    {
+      "file": "20261214007_apply_admin_review_fixes.sql",
+      "sha256": "3E82EEDD8D750BDE278A8285B39B40B645DF05C502BDD83E667428497A1EDB83"
+    },
+    {
+      "file": "20261214008_harden_security_advisor_findings.sql",
+      "sha256": "2650B99001955BE2842557AF63EA76A8611F996D801196DF5027129031772F49"
+    },
+    {
+      "file": "20261214009_allocate_redeemed_discount_to_sale_items.sql",
+      "sha256": "6E82E576FA083758086841FD6A92785AE84496CB9D652382B72AC79D6691A411"
+    },
+    {
+      "file": "20261214010_discount_aware_return_refunds.sql",
+      "sha256": "32D768E6A2C81C6587E88803E8102443A736A60FBFD21B96281B4F8B259CFD71"
+    },
+    {
+      "file": "20261214011_enforce_refund_ceiling_on_updates.sql",
+      "sha256": "11BB81AD869737FED9CBD72BC9378132A5AAB646241C79236CE124DBC1238399"
+    },
+    {
+      "file": "20261214012_sync_customer_auth_profiles.sql",
+      "sha256": "4FD819B95F7E061763AD9562A1FF205EAD716CC16B84380B6F2BAEF5813A9A15"
+    },
+    {
+      "file": "20261215001_restore_omnispace_updated_at_triggers.sql",
+      "sha256": "94A34B9E23A68B7A3AB6198EA6893C30482542BC860C14ACB43F76371B1FBF0A"
+    },
+    {
+      "file": "20261215002_staff_positions_and_admin_scope.sql",
+      "sha256": "1FF5205C5823351B4BA7051D945FF205062352731FE432D98692F287F2D5AC5A"
+    },
+    {
+      "file": "20261215003_staff_access_state_and_audit.sql",
+      "sha256": "FC58372858F5FEEDE617BC4AC730886576DC6A5D596353676005CCF149F4F454"
+    },
+    {
+      "file": "20261215004_staff_revocation_timestamp_precision.sql",
+      "sha256": "ABF7B66E52C80607310C20F9E241439C8BA5AF73E615B3A9A6837CAD0C2AD2D1"
+    },
+    {
+      "file": "20261215005_staff_employment_window_authorization.sql",
+      "sha256": "0325A37110FE31689C8E88E8659043147734373FEA157BFA58453B5BC0157FAB"
+    },
+    {
+      "file": "20261215006_staff_business_timezone_authorization.sql",
+      "sha256": "9D9C795F6E5F83B05BF1134ECD76874357866978B88E106BAEC152FC361CF5CE"
+    },
+    {
+      "file": "20261216003_scoped_operational_and_rpc_access.sql",
+      "sha256": "771244F3FE5FC7534A3251472A4C0A9B8595115F9C5ECF58AF2FE737923D9579"
+    },
+    {
+      "file": "20261216004_require_aal2_for_privileged_staff_rls.sql",
+      "sha256": "07FE2B5FD98C54A0B6EC20F9B13695B5D2F34B316378B5DE6BE06E98C8A1F5F7"
+    },
+    {
+      "file": "20261216005_skip_customer_profiles_for_staff_auth.sql",
+      "sha256": "E8F533471AAC04DAA0240169EB2CBB14E6F4E802D16927EC4F9A3BF722D49513"
+    },
+    {
+      "file": "20261216006_revoke_staff_refresh_sessions.sql",
+      "sha256": "C2120F76D7A49C13F7DCB0031A00A3BA8712AF56EC422D6022A9385252258782"
+    },
+    {
+      "file": "20261216007_fix_refresh_session_trigger_search_path.sql",
+      "sha256": "BDE96974C544F5DFB0002AE7A4EAAFDF461E899DF40CBC6FB729AFA3402809A2"
+    },
+    {
+      "file": "20261216008_align_sales_channels_with_omnispace.sql",
+      "sha256": "996FB6C8963122AD4F4BBAD845ACEC2AB5017679C66F68E382F7FB05540C26A9"
+    },
+    {
+      "file": "20261216009_attribute_inventory_and_purchase_actors.sql",
+      "sha256": "F9E8F885A56CD2A537ADC2D7987FE8C57716AF15B26C96C8799E023AB2E3891E"
+    },
+    {
+      "file": "20261216010_capture_pos_fifo_cost_allocations.sql",
+      "sha256": "D5953F0DDC5EAE4967C9E085171AF7DD120DB2648DF8E69DBB8734CDB47E7F47"
+    },
+    {
+      "file": "20261216011_transfer_fifo_cost_layers.sql",
+      "sha256": "2AB08080E30155BF82F0D7BA9871A7938C4B82B59AF906FC05B7E23C02D62AF2"
+    },
+    {
+      "file": "20261216012_allow_partial_pos_cost_coverage.sql",
+      "sha256": "E044A6DE45977C1FC7B102AFA2692263B5ECB9EAA4605DF2D98E55E5735E6981"
+    },
+    {
+      "file": "20261216013_add_purchase_updated_at.sql",
+      "sha256": "199590FBC1BFB24E5D0E86E3386776C75C230C44407416909DB660AC017622E6"
+    },
+    {
+      "file": "20261216014_fix_cancellation_reservation_release.sql",
+      "sha256": "7587D3C88B0541DE8C5347376A3E301309911E521DDDDEB3ABB60EDB9007C62E"
+    },
+    {
+      "file": "20261218001_add_product_variant_attributes.sql",
+      "sha256": "BC92F7997C6D27C145A05E41464C05B293C4A632C1AA0706C4B994ABEA38130C"
+    },
+    {
+      "file": "20261218002_update_product_rpc_variant_attributes.sql",
+      "sha256": "B698DD426442B94FEA85056105446E480381049A0E861D4477F5FDAB03A26795"
+    },
+    {
+      "file": "20261218003_historical_product_lifecycle.sql",
+      "sha256": "E024CF0DA989EFADE2D7D6508D74CB3BA3AA31E86F508D3B7F7A9D7885755635"
+    },
+    {
+      "file": "20261218004_restrict_product_variants_client_writes.sql",
+      "sha256": "445B73543A4C8AAE2CEED402BFB01F983CC91027A03D20D34B0C9C5E9C60111B"
+    },
+    {
+      "file": "20261218005_restrict_product_creation_rpc_execution.sql",
+      "sha256": "33E4773F4AB850D2722C8DE3016040CB8C538E5BA82C135DF9C63DBAEE9B337E"
+    },
+    {
+      "file": "20261219001_restrict_postgres_public_default_privileges.sql",
+      "sha256": "C37E461E0AD3D843592ABF8EBA9F7977A142B46808492E7A208EAB72F16BF5C4"
+    }
+  ],
+  "superseded_draft_count": 2,
+  "superseded_drafts": [
+    {
+      "file": "20261216001_restrict_operational_table_client_access.sql.superseded",
+      "sha256": "A7087DC10936A9E8A8ECB4D3F5B2DB111C481A42ED5E6AC660694742D43CF7C8",
+      "preserved_copy": "supabase\\superseded_drafts\\20261216001_restrict_operational_table_client_access.sql"
+    },
+    {
+      "file": "20261216002_restrict_privileged_function_client_execution.sql.superseded",
+      "sha256": "5D1AFFBF3E0B93DDC8BFEA730914AEB93A445A411B02991CD993D96AD221993E",
+      "preserved_copy": "supabase\\superseded_drafts\\20261216002_restrict_privileged_function_client_execution.sql"
+    }
+  ],
+  "database_migration_history": {
+    "row_count": 71,
+    "active_versions_present": 69,
+    "additional_superseded_versions": [
+      "20261216001",
+      "20261216002"
+    ]
+  },
+  "database_object_access_manifest_sha256": "731622D6C192136418693015E80F3DE523F75BA4ADD7C7164D0CCA7665C192F9",
+  "file_hash_verification": "PASS",
+  "hash_mismatches": [],
+  "acceptance_status": "CONDITIONAL: 32/33 historical checks pass; successor Admin Auth/MFA, app browser workflows, OmniSpace HTTP and image coverage remain incomplete.",
+  "follow_up_execution": {
+    "date": "2026-12-18",
+    "docker_context": "desktop-linux",
+    "docker_server_version": "29.10.1",
+    "docker_container_counts": {
+      "total": 55,
+      "running": 18
+    },
+    "successor_service_containers": [
+      "supabase_auth_progear-local-reconstruction",
+      "supabase_rest_progear-local-reconstruction",
+      "supabase_kong_progear-local-reconstruction",
+      "supabase_db_progear-local-reconstruction",
+      "supabase_inbucket_progear-local-reconstruction",
+      "supabase_pg_meta_progear-local-reconstruction"
+    ],
+    "local_api_health": {
+      "auth": 200,
+      "postgrest": 200
+    },
+    "local_app_health": {
+      "fastapi_8000": "stopped",
+      "frontend_3004": "stopped"
+    },
+    "supabase_cli_version": "3.6.0 via npx",
+    "local_cli_project_config": "BLOCKED: no standard config.toml; only discovered linked project-ref is production",
+    "lifecycle_commands_run": false,
+    "local_profiles": {
+      "frontend": "../../.env.local.reconstruction",
+      "backend": "../.env.local.reconstruction",
+      "credentials_written": false
+    },
+    "database_preservation": "PASS: original populated DB container and named volume preserved; checkpoint SHA-256 unchanged; source and restored DB each remain at 32/33 checks with only the Admin Auth/provisioning check nonzero.",
+    "local_api": {
+      "kong_port_54321": 200,
+      "auth_health": 200,
+      "postgrest_root": 200,
+      "products_returned": 203,
+      "departments_returned": 8,
+      "brands_returned": 34,
+      "activities_returned": 48,
+      "cors_preflight_local_origin": 200
+    },
+    "auth": {
+      "local_source_email_setting": true,
+      "effective_go_true_email_provider": false,
+      "admin_mfa_verified_factors": 0,
+      "reason_not_reloaded": "Supabase CLI 3.6.0 is available through npx, but no standard local supabase/config.toml exists in either repository directory; the only discovered linked project reference points to production and was not used. No lifecycle command was run because local CLI project identity is ambiguous."
+    },
+    "application": "Frontend and FastAPI remain stopped; profiles contain loopback URLs and blank keys. Auth health and PostgREST root returned HTTP 200; 8000 and 3004 are unavailable. Hosted profiles remain unchanged.",
+    "omnispace_rev2": {
+      "meta_contract": "PASS",
+      "change_tracking_trigger_pairs": 8,
+      "sync_allowlist_users": 0,
+      "stable_export_line_keys": "59972/59972 unique and non-null",
+      "withheld_returns": 2,
+      "withheld_refund_amount_php": 3588.01,
+      "withheld_cost_gap_order_lines": 2697,
+      "expected_unauthorized_role_denials": "PASS for authenticated and anon",
+      "omnispace_api_http": "BLOCKED: local PostgREST returns HTTP 406; exposed schemas are public,graphql_public"
+    },
+    "return_rounding_issue": {
+      "records": [
+        {
+          "return_number": "PG-OPS-RET-20260107-0024",
+          "exact_item_subtotal_php": 2867.485,
+          "recorded_refund_php": 2867.49,
+          "difference_php": 0.005
+        },
+        {
+          "return_number": "PG-OPS-RET-20260904-0017",
+          "exact_item_subtotal_php": 720.515,
+          "recorded_refund_php": 720.52,
+          "difference_php": 0.005
+        }
+      ],
+      "combined_rounding_excess_php": 0.01,
+      "finding": "Adapter compares cent-rounded refund amounts with unrounded exact-cent subtotals and withholds both records; shared rounding decision required."
+    },
+    "product_images": {
+      "active_products": 203,
+      "populated": 0,
+      "missing": 203,
+      "invalid": 0
+    },
+    "fresh_browser_screenshots": "NOT TESTED: the local app processes were stopped; existing screenshots are from 2026-12-15."
+  },
+  "historical_seed_files_modified": false,
+  "hosted_changes_authorized": false,
+  "architecture_baseline_path": "handoff/REPLACEMENT_STAGING_V2_ARCHITECTURE_BASELINE_70_CANDIDATE_2026-12-19.json",
+  "architecture_baseline_sha256": "033D1C551E93D77DDD109079F6E2CEB6927D5DEBFE7C1601FE55BEEFD55A2C78",
+  "d20_default_privilege_migration": {
+    "file": "20261219001_restrict_postgres_public_default_privileges.sql",
+    "sha256": "C37E461E0AD3D843592ABF8EBA9F7977A142B46808492E7A208EAB72F16BF5C4",
+    "local_replay": "PASS: 70/70 migration ledger",
+    "rollback_probe": "PASS: table, sequence, function; anon/auth denied; PUBLIC EXECUTE denied; postgres/service_role retained; rollback left zero probes",
+    "hosted_application": "NOT AUTHORIZED / NOT APPLIED",
+    "acceptance_sql": "supabase/tests/d20_default_privilege_policy_rollback_acceptance.sql",
+    "acceptance_sql_sha256": "8DCF6B2851441E39C514F3B2C0812C847625B7C0691CBE586BAB618517C4EB1C",
+    "implementation_report": "handoff/H06A_DEFAULT_PRIVILEGE_POLICY_IMPLEMENTATION_2026-12-19.md",
+    "implementation_report_sha256": "5BD4781D3A4F540C58D54D47CAEE83025B9B920DEB703935D03B02623B142DA3"
+  },
+  "migration_security_manifest_sha256": "787A72CEA66F2DAFBFA46913F7E60C9344DE819AFAE08CB1D222D9CF83236957",
+  "revision_date": "2026-12-19"
+}

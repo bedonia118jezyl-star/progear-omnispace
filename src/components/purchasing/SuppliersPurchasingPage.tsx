@@ -92,7 +92,7 @@ const dateLabel = (value: string) =>
 export default function SuppliersPurchasingPage({
     permissions = NO_PERMISSIONS,
 }: Props) {
-    const can = (permission: string) => permissions.includes("*") || permissions.includes(permission);
+    const can = useCallback((permission: string) => permissions.includes("*") || permissions.includes(permission), [permissions]);
 
     const [tab, setTab] = useState<"purchases" | "suppliers">("purchases");
     const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -173,6 +173,7 @@ export default function SuppliersPurchasingPage({
     );
 
     const loadData = useCallback(async () => {
+        await Promise.resolve();
         try {
             setLoading(true);
             setError("");
@@ -210,10 +211,11 @@ export default function SuppliersPurchasingPage({
         } finally {
             setLoading(false);
         }
-    }, [request, permissions]);
+    }, [request, can]);
 
     useEffect(() => {
-        loadData();
+        const task = window.setTimeout(() => void loadData(), 0);
+        return () => window.clearTimeout(task);
     }, [loadData]);
 
     const variants = useMemo(
@@ -565,7 +567,7 @@ export default function SuppliersPurchasingPage({
                     {tab === "suppliers" && can("suppliers.create") && (
                         <button
                             onClick={() => openSupplierForm()}
-                            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                            className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104c3b]"
                         >
                             + Add Supplier
                         </button>
@@ -573,7 +575,7 @@ export default function SuppliersPurchasingPage({
                     {tab === "purchases" && can("purchases.create") && (
                         <button
                             onClick={openPurchaseForm}
-                            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                            className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104c3b]"
                         >
                             + Create Purchase
                         </button>
@@ -779,8 +781,7 @@ export default function SuppliersPurchasingPage({
 
                         {locations.length === 0 && (
                             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-700">
-                                No inventory locations are available. Check your inventory.view
-                                permission and whether active locations exist.
+                                Receiving is unavailable until at least one active inventory location is configured. Your Admin access remains organization-wide; an operational location is still required to record where these units were received.
                             </p>
                         )}
 
@@ -813,7 +814,7 @@ export default function SuppliersPurchasingPage({
                         setSearch("");
                     }}
                     className={`border-b-2 px-4 py-3 text-sm font-semibold ${tab === "purchases"
-                        ? "border-blue-600 text-blue-700"
+                        ? "border-[#176b50] text-[#176b50]"
                         : "border-transparent text-gray-500"
                         }`}
                 >
@@ -825,7 +826,7 @@ export default function SuppliersPurchasingPage({
                         setSearch("");
                     }}
                     className={`border-b-2 px-4 py-3 text-sm font-semibold ${tab === "suppliers"
-                        ? "border-blue-600 text-blue-700"
+                        ? "border-[#176b50] text-[#176b50]"
                         : "border-transparent text-gray-500"
                         }`}
                 >
@@ -937,7 +938,7 @@ export default function SuppliersPurchasingPage({
                                             <td className="p-3">
                                                 <button
                                                     onClick={() => openPurchase(purchase)}
-                                                    className="font-semibold text-blue-700 hover:underline"
+                                                    className="font-semibold text-[#176b50] hover:underline"
                                                 >
                                                     View details
                                                 </button>
@@ -991,7 +992,7 @@ export default function SuppliersPurchasingPage({
                                                 {can("suppliers.update") && (
                                                     <button
                                                         onClick={() => openSupplierForm(supplier)}
-                                                        className="font-semibold text-blue-700 hover:underline"
+                                                        className="font-semibold text-[#176b50] hover:underline"
                                                     >
                                                         Edit
                                                     </button>
@@ -1083,7 +1084,7 @@ export default function SuppliersPurchasingPage({
                             </button>
                             <button
                                 disabled={busy}
-                                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                                className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104c3b] disabled:opacity-50"
                             >
                                 {busy ? "Saving..." : "Save Supplier"}
                             </button>
@@ -1108,6 +1109,12 @@ export default function SuppliersPurchasingPage({
                                 ×
                             </button>
                         </div>
+
+                        {(activeSuppliers.length === 0 || variants.length === 0) && <div role="status" className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                            <strong>Purchase prerequisites are missing</strong>
+                            {activeSuppliers.length === 0 && <p>Add an active supplier before creating a purchase order.</p>}
+                            {variants.length === 0 && <p>Add an active product variant before adding purchase items.</p>}
+                        </div>}
 
                         <div className="grid gap-4 sm:grid-cols-2">
                             <label className="space-y-1">
@@ -1150,7 +1157,7 @@ export default function SuppliersPurchasingPage({
                                             { variant_id: 0, quantity: 1, unit_cost: "" },
                                         ])
                                     }
-                                    className="text-sm font-semibold text-blue-700"
+                                    className="text-sm font-semibold text-[#176b50]"
                                 >
                                     + Add Item
                                 </button>
@@ -1243,8 +1250,8 @@ export default function SuppliersPurchasingPage({
                                 Cancel
                             </button>
                             <button
-                                disabled={busy}
-                                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                                disabled={busy || activeSuppliers.length === 0 || variants.length === 0}
+                                className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104c3b] disabled:opacity-50"
                             >
                                 {busy ? "Creating..." : "Create Draft"}
                             </button>
@@ -1335,7 +1342,7 @@ export default function SuppliersPurchasingPage({
                                     <button
                                         disabled={busy}
                                         onClick={() => purchaseAction(selectedPurchase, "submit")}
-                                        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white"
+                                        className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104c3b]"
                                     >
                                         Submit Purchase
                                     </button>
@@ -1348,7 +1355,7 @@ export default function SuppliersPurchasingPage({
                                     <button
                                         disabled={busy}
                                         onClick={() => openReceiveForm(selectedPurchase)}
-                                        className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white"
+                                        className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104c3b]"
                                     >
                                         Receive Items
                                     </button>

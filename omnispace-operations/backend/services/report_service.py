@@ -177,8 +177,6 @@ def _sales_period_summary(start_date: date, end_date: date):
     sales_by_payment_method = {}
     for sale in sales:
         channel = sale.get("sales_channel") or "Unspecified"
-        if channel == "Walk-in":
-            channel = "Physical Store"
         net_amount = _to_decimal(sale.get("subtotal")) - _to_decimal(sale.get("discount"))
         sales_by_channel_before_returns[channel] = sales_by_channel_before_returns.get(channel, Decimal("0")) + net_amount
     for payment in payments:

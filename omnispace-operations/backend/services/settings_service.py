@@ -24,7 +24,9 @@ def get_business_settings():
             .maybe_single()
             .execute()
         )
-        return response.data
+        # PostgREST may return None when maybe_single() finds no active row.
+        # Treat that as an unconfigured business, not a failed request.
+        return response.data if response is not None else None
     except Exception:
         logger.exception("Business settings could not be retrieved.")
         raise HTTPException(

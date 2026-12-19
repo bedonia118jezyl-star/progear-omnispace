@@ -1,44 +1,24 @@
+"""Supabase clients bound to an explicitly validated environment."""
 
-import os
-from dotenv import load_dotenv
 from supabase import create_client, Client
 
-load_dotenv()
+from backend.environment import require_supabase_configuration
 
-SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
-SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY")
 
-if not SUPABASE_URL:
-    raise ValueError("SUPABASE_URL is missing.")
-
-if not SUPABASE_SECRET_KEY:
-    raise ValueError("SUPABASE_SECRET_KEY is missing.")
-
-if not SUPABASE_PUBLISHABLE_KEY:
-    raise ValueError("SUPABASE_PUBLISHABLE_KEY is missing.")
-
-# Privileged server-side client.
-# Bypasses RLS. Use only for trusted administrative operations.
-admin_supabase: Client = create_client(
-    SUPABASE_URL,
-    SUPABASE_SECRET_KEY
+PROFILE, PROJECT_REF, SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_PUBLISHABLE_KEY = (
+    require_supabase_configuration()
 )
 
+# Privileged server-side client. Creation happens only after the environment
+# selector and exact Supabase project target have been validated.
+admin_supabase: Client = create_client(SUPABASE_URL, SUPABASE_SECRET_KEY)
 
-# Creates a client operating under an authenticated user's identity.
+
 def create_user_client(access_token: str) -> Client:
-    client = create_client(
-        SUPABASE_URL,
-        SUPABASE_PUBLISHABLE_KEY
-    )
-
-    # Attach the user's JWT to database requests.
+    client = create_client(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
     client.postgrest.auth(access_token)
-
     return client
 
 
-# Temporary compatibility alias.
-# Existing code using `supabase` still uses the privileged client.
+# Temporary compatibility alias used by existing trusted backend operations.
 supabase = admin_supabase

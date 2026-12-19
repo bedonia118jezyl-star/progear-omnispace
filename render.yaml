@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: progear-api-staging
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: omnispace-operations
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: PROGEAR_ENV
+        value: staging
+      - key: PROGEAR_ENABLE_PAYMENT_SCHEDULER
+        value: "false"
+      - key: PYTHON_VERSION
+        value: 3.14.10
+      - key: SUPABASE_PROJECT_REF
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: SUPABASE_STAFF_INVITE_REDIRECT_URL
+        sync: false
+      - key: SUPABASE_STAFF_RECOVERY_REDIRECT_URL
+        sync: false
+      - key: SUPABASE_PASSWORD_RECOVERY_REDIRECT_URL
+        sync: false

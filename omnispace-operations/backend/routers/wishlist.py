@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from backend.auth import get_current_user
-from backend.user_service import identify_user
+from backend.user_service import identify_customer
 from backend.services.wishlist_service import (
     get_wishlist,
     add_to_wishlist,
@@ -16,7 +16,7 @@ router = APIRouter(
 
 
 def get_customer_id(auth_user):
-    current_user = identify_user(auth_user)
+    current_user = identify_customer(auth_user)
 
     if current_user["account_type"] != "customer":
         raise HTTPException(

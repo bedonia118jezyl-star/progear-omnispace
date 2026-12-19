@@ -3,6 +3,7 @@ import os
 from contextlib import asynccontextmanager
 
 from backend.services.payment_scheduler import payment_expiration_scheduler
+from backend.supabase_client import PROFILE
 
 from fastapi import FastAPI
 
@@ -32,13 +33,24 @@ from backend.routers import settings
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    scheduler_task = asyncio.create_task(payment_expiration_scheduler())
-    yield
-    scheduler_task.cancel()
+    # Expiration mutations are production-only by default. A local operator
+    # may opt in explicitly after confirming the disposable target.
+    scheduler_enabled = PROFILE == "production" or (
+        PROFILE == "local"
+        and os.getenv("PROGEAR_ENABLE_PAYMENT_SCHEDULER", "").lower() == "true"
+    )
+    scheduler_task = (
+        asyncio.create_task(payment_expiration_scheduler()) if scheduler_enabled else None
+    )
     try:
-        await scheduler_task
-    except asyncio.CancelledError:
-        pass
+        yield
+    finally:
+        if scheduler_task is not None:
+            scheduler_task.cancel()
+            try:
+                await scheduler_task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(
@@ -64,6 +76,8 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        "http://localhost:3004",
+        "http://127.0.0.1:3004",
         *frontend_origins,
     ],
     allow_credentials=False,

@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import ManagerDialog from "../ui/ManagerDialog";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -42,6 +43,21 @@ type Props = {
 
 type FulfillmentAction = "accept" | "prepare" | "complete";
 
+type FulfillmentButton = readonly [FulfillmentAction, string];
+
+function fulfillmentActionsForStatus(status?: string): FulfillmentButton[] {
+  switch (status?.trim().toLowerCase()) {
+    case "pending store acceptance":
+      return [["accept", "Accept"]];
+    case "ready to pick & pack":
+      return [["prepare", "Prepare"]];
+    case "ready for pickup":
+    case "shipped":
+      return [["complete", "Complete"]];
+    default:
+      return [];
+  }
+}
 const money = (value: number) =>
   new Intl.NumberFormat("en-PH", {
     style: "currency",
@@ -147,6 +163,13 @@ export default function OnlineOrdersPage({
   );
 
   const loadOrders = useCallback(async (isRefresh = false) => {
+    await Promise.resolve();
+    if (!canView) {
+      setOrders([]);
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     try {
       if (isRefresh) {
         setRefreshing(true);
@@ -169,14 +192,11 @@ export default function OnlineOrdersPage({
       setLoading(false);
       setRefreshing(false);
     }
-  }, [request]);
+  }, [request, canView]);
 
   useEffect(() => {
-    if (canView) {
-      loadOrders();
-    } else {
-      setLoading(false);
-    }
+    const task = window.setTimeout(() => void loadOrders(), 0);
+    return () => window.clearTimeout(task);
   }, [canView, loadOrders]);
 
   const filteredOrders = useMemo(() => {
@@ -438,6 +458,7 @@ export default function OnlineOrdersPage({
           <div className="space-y-4">
             {filteredOrders.map((order) => {
               const fulfillment = order.fulfillment;
+              const availableActions = fulfillmentActionsForStatus(fulfillment?.status);
 
               return (
                 <article
@@ -532,15 +553,9 @@ export default function OnlineOrdersPage({
                       Fulfillment ID: {fulfillment?.id ?? "Unavailable"}
                     </p>
 
-                    {canUpdate && fulfillment && (
+                    {canUpdate && fulfillment && availableActions.length > 0 && (
                       <div className="flex flex-wrap gap-2">
-                        {(
-                          [
-                            ["accept", "Accept"],
-                            ["prepare", "Prepare"],
-                            ["complete", "Complete"],
-                          ] as const
-                        ).map(([action, label]) => (
+                        {availableActions.map(([action, label]) => (
                           <button
                             key={action}
                             onClick={() => openAction(order, action)}
@@ -548,7 +563,7 @@ export default function OnlineOrdersPage({
                               action === "complete"
                                 ? "bg-green-600 text-white hover:bg-green-700"
                                 : action === "accept"
-                                  ? "bg-blue-600 text-white hover:bg-blue-700"
+                                  ? "bg-[#176b50] text-white hover:bg-[#104c3b]"
                                   : "border hover:bg-gray-50"
                             }`}
                           >
@@ -566,35 +581,21 @@ export default function OnlineOrdersPage({
       </section>
 
       {selectedOrder && selectedAction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
+        <ManagerDialog
+          title={selectedAction === "accept" ? "Accept Order" : selectedAction === "prepare" ? "Prepare Order" : "Complete Fulfillment"}
+          onClose={closeAction}
+          widthClass="max-w-lg"
+        >
           <form
             onSubmit={updateFulfillment}
-            className="my-8 w-full max-w-lg space-y-5 rounded-xl bg-white p-6 shadow-xl"
+            className="space-y-5"
           >
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase text-gray-500">
-                  Fulfillment Update
-                </p>
-                <h2 className="mt-1 text-xl font-bold">
-                  {selectedAction === "accept"
-                    ? "Accept Order"
-                    : selectedAction === "prepare"
-                      ? "Prepare Order"
-                      : "Complete Fulfillment"}
-                </h2>
                 <p className="mt-1 text-sm text-gray-500">
                   {selectedOrder.order_number}
                 </p>
               </div>
-
-              <button
-                type="button"
-                onClick={closeAction}
-                className="text-xl text-gray-500"
-              >
-                ×
-              </button>
             </div>
 
             <div className="rounded-lg bg-gray-50 p-3 text-sm">
@@ -644,13 +645,13 @@ export default function OnlineOrdersPage({
 
               <button
                 disabled={busy}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104c3b] disabled:opacity-50"
               >
                 {busy ? "Updating..." : "Confirm Update"}
               </button>
             </div>
           </form>
-        </div>
+        </ManagerDialog>
       )}
     </div>
   );

@@ -30,7 +30,7 @@ def get_loyalty_account(customer_id: int):
 def get_loyalty_transactions(customer_id: int):
     response = (
         admin_supabase.table("customer_loyalty_transactions")
-        .select("customer_id, points_balance, points_debt, " "created_at, updated_at")
+        .select("transaction_type, points_change, description, created_at")
         .eq("customer_id", customer_id)
         .order("created_at", desc=True)
         .limit(50)

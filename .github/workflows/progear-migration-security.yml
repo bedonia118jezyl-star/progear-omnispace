@@ -1,0 +1,31 @@
+name: ProGear migration security gate
+
+on:
+  pull_request:
+    paths:
+      - 'omnispace-operations/supabase/migrations/**'
+      - 'omnispace-operations/supabase/security/**'
+      - 'omnispace-operations/scripts/check_migration_security_gate.py'
+      - '.github/workflows/progear-migration-security.yml'
+  push:
+    paths:
+      - 'omnispace-operations/supabase/migrations/**'
+      - 'omnispace-operations/supabase/security/**'
+      - 'omnispace-operations/scripts/check_migration_security_gate.py'
+      - '.github/workflows/progear-migration-security.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  migration-security-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Validate the active migration inventory and policy checksums
+        run: python omnispace-operations/scripts/check_migration_security_gate.py

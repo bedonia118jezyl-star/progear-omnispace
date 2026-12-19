@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from backend.permissions import require_permission
 from backend.schemas.loyalty import LoyaltyAdjustmentCreate
 from backend.auth import get_current_user
-from backend.user_service import identify_user
+from backend.user_service import identify_customer
 from backend.services.loyalty_service import (
     get_loyalty_account,
     get_loyalty_transactions,
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/loyalty", tags=["Customer Loyalty"])
 
 
 def get_customer_id(auth_user):
-    current_user = identify_user(auth_user)
+    current_user = identify_customer(auth_user)
 
     if current_user["account_type"] != "customer":
         raise HTTPException(

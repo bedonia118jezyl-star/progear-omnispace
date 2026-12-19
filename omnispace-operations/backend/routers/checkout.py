@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from backend.auth import get_current_user
-from backend.user_service import identify_user
+from backend.user_service import identify_customer
 from backend.schemas.checkout import CheckoutRequest
 from backend.services.checkout_service import create_online_order
 
@@ -18,7 +18,7 @@ def checkout(
     order: CheckoutRequest,
     auth_user=Depends(get_current_user)
 ):
-    current_user = identify_user(auth_user)
+    current_user = identify_customer(auth_user)
 
     if current_user["account_type"] != "customer":
         raise HTTPException(

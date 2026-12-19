@@ -18,14 +18,20 @@ def list_inventory_locations(
     current_user=Depends(require_permission("inventory.view"))
 ):
     from backend.supabase_client import admin_supabase
+    from backend.staff_scope import inventory_location_scope
 
-    response = (
+    location_scope = inventory_location_scope(current_user)
+
+    query = (
         admin_supabase.table("inventory_locations")
         .select("id, name, code, location_type, address, is_active")
         .eq("is_active", True)
         .order("name")
-        .execute()
     )
+    if location_scope is not None:
+        query = query.eq("id", location_scope)
+
+    response = query.execute()
 
     return response.data
 
@@ -36,7 +42,7 @@ def list_inventory(
     variant_id: int | None = Query(default=None, gt=0),
     current_user=Depends(require_permission("inventory.view"))
 ):
-    return get_inventory_stock(location_id, variant_id)
+    return get_inventory_stock(location_id, variant_id, current_user)
 
 
 @router.post("/adjust")
@@ -44,7 +50,7 @@ def create_stock_adjustment(
     adjustment: StockAdjustment,
     current_user=Depends(require_permission("inventory.adjust"))
 ):
-    return adjust_stock(adjustment, current_user["staff_id"])
+    return adjust_stock(adjustment, current_user)
 
 
 @router.post("/transfer")
@@ -52,7 +58,7 @@ def create_stock_transfer(
     transfer: StockTransfer,
     current_user=Depends(require_permission("inventory.transfer"))
 ):
-    return transfer_stock(transfer, current_user["staff_id"])
+    return transfer_stock(transfer, current_user)
 
 
 @router.get("/movements")
@@ -69,5 +75,6 @@ def list_inventory_movements(
         location_id,
         variant_id,
         movement_type,
-        limit
+        limit,
+        current_user,
     )

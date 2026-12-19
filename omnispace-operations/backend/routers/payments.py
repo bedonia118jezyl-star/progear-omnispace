@@ -8,7 +8,7 @@ from backend.services.payment_service import (
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from backend.auth import get_current_user
-from backend.user_service import identify_user
+from backend.user_service import identify_customer
 from backend.supabase_client import admin_supabase
 from backend.services.payment_service import (
     confirm_online_payment,
@@ -25,7 +25,7 @@ class OfflinePaymentCollectionRequest(BaseModel):
     reference_number: str | None = None
 
 def get_customer_payment(payment_transaction_id: int, auth_user):
-    current_user = identify_user(auth_user)
+    current_user = identify_customer(auth_user)
 
     if current_user["account_type"] != "customer":
         raise HTTPException(

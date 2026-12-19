@@ -1,0 +1,3127 @@
+{
+  "title": "ProGear Hosting Release File Manifest",
+  "date": "2026-12-18",
+  "status": "Proposed only; no files staged; no commit/push/deployment",
+  "base_commit": "8d91cd9",
+  "working_tree_snapshot": {
+    "collapsed_status_entries_before_manifest": 185,
+    "expanded_file_entries_including_this_manifest": 393,
+    "file_level_statuses": [
+      {
+        "path": "AGENTS.md",
+        "status": "M",
+        "classification": "repository_agent_instructions",
+        "proposed_action": "Exclude from runtime release"
+      },
+      {
+        "path": "next.config.ts",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "omnispace-operations/backend/auth.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/main.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/permissions.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/routers/auth.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/routers/cancellations.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/routers/checkout.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/routers/customers.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/routers/inventory.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/routers/loyalty.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/routers/orders.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/routers/payments.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/routers/reviews.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/routers/staff.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/routers/wishlist.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/schemas/staff.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/services/inventory_service.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/services/loyalty_service.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/services/pos_service.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/services/report_service.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/services/settings_service.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/services/staff_service.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/supabase_client.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/user_service.py",
+        "status": "M",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261215001_restore_omnispace_updated_at_triggers_rollback.sql",
+        "status": "D",
+        "classification": "other_review_required",
+        "proposed_action": "Do not include until explicitly classified"
+      },
+      {
+        "path": "omnispace-operations/supabase_login_manual.py",
+        "status": "M",
+        "classification": "other_review_required",
+        "proposed_action": "Do not include until explicitly classified"
+      },
+      {
+        "path": "omnispace-operations/tests/test_api_smoke.py",
+        "status": "M",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "omnispace-operations/tests/test_permissions.py",
+        "status": "M",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "src/app/customer/customer.module.css",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/app/customer/page.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/app/globals.css",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/auth/AuthGate.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/cancellations/CancellationsPage.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/customers/CustomersPage.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/inventory/InventoryPage.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/managerial/ManagerialApp.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/managerial/SettingsPage.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/orders/OnlineOrdersPage.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/payments/PaymentsPage.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/products/ProductsPage.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/purchasing/SuppliersPurchasingPage.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/reports/ReportsPage.css",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/reports/ReportsPage.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/returns/ReturnsCancellationsPage.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/returns/ReturnsPage.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/sales/POSPage.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/staff/StaffPage.tsx",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/lib/supabase.ts",
+        "status": "M",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": ".github/workflows/progear-migration-security.yml",
+        "status": "??",
+        "classification": "migration_security_gate",
+        "proposed_action": "Include with migration review; does not deploy migrations"
+      },
+      {
+        "path": "omnispace-operations/backend/environment.py",
+        "status": "??",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/backend/staff_scope.py",
+        "status": "??",
+        "classification": "backend_application_source",
+        "proposed_action": "Include; environment secrets provided only at host"
+      },
+      {
+        "path": "omnispace-operations/handoff/AUTHORITATIVE_MIGRATION_MANIFEST_2026-12-16.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/FINAL_HISTORICAL_DATASET_CORRECTIONS_2026-12-18.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/FINAL_LOCAL_ACCEPTANCE_2026-12-17.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/HISTORICAL_STAFF_TURNOVER_SEED_REVIEW_2026-12-15.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/HOSTING_READINESS_ASSESSMENT_2026-12-18.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/HOSTING_RELEASE_PREPARATION_2026-12-18.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/MIGRATION_SECURITY_CANDIDATE_BASELINE_65_20261218.json",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/OLD_STAGING_PRESERVATION_MANIFEST_STATUS_2026-12-16.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/OLD_STAGING_PRESERVATION_OWNER_RUNBOOK_2026-12-16.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/OP01_MASTER_DATA_SOURCE_INVENTORY_2026-12-17.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/OP02_STAFF_ROSTER_RECONCILIATION_2026-12-17.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/OP03_INVENTORY_OPENING_BALANCE_PROCEDURE_2026-12-17.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/OP04_CONTROLLED_PRODUCTION_INITIALIZATION_RUNBOOK_2026-12-17.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/OP06B_ARTIFACT_SHA256_2026-12-18.txt",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/OP06B_POPULATED_APPLICATION_ACCEPTANCE_2026-12-18.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/OPERATIONAL_INITIALIZATION_PREPARATION_2026-12-17.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/OP_INITIALIZATION_ARTIFACT_SHA256_2026-12-17.txt",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/POPULATED_LOCAL_ACCEPTANCE_2026-12-18.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/POPULATED_LOCAL_ACCEPTANCE_2026-12-18_IMPLEMENTED.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/PRODUCT_DESCRIPTION_REFRESH_REVIEW_2026-12-18.csv",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/PRODUCT_IMAGE_COVERAGE_INVENTORY_2026-12-15.csv",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/ProGear_Super_Admin_Approval_Package_2026-12-15.zip",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/RELEASE_CANDIDATE_MIGRATION_MANIFEST_2026-12-18.json",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/REPLACEMENT_STAGING_ESTABLISHMENT_RUNBOOK_2026-12-17.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/REPLACEMENT_STAGING_PREPARATION_2026-12-17.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/REPLACEMENT_STAGING_READINESS_2026-12-17.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/REVISED_HISTORICAL_DATASET_2026-12-18.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/REVISED_HISTORICAL_DATASET_2026-12-18_IMPLEMENTED.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/REVISED_INITIALIZATION_ARTIFACT_SHA256_2026-12-18.txt",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/REVISED_INITIALIZATION_ARTIFACT_SHA256_2026-12-18_IMPLEMENTED.txt",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/STAFFING_ADMIN_ACCESS_IMPLEMENTATION_2026-12-15.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/STAGING_CONTAINMENT_EXECUTION_2026-12-16.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/WORKSTREAM_C_PROGRESS_2026-12-15.md",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/local-checkpoints/op05_checkpoint_before_load_20261218.dump",
+        "status": "??",
+        "classification": "local_recovery_archive",
+        "proposed_action": "Preserve locally; never stage in application release"
+      },
+      {
+        "path": "omnispace-operations/handoff/local-checkpoints/op05_checkpoint_overlays_roster_20261218.dump",
+        "status": "??",
+        "classification": "local_recovery_archive",
+        "proposed_action": "Preserve locally; never stage in application release"
+      },
+      {
+        "path": "omnispace-operations/handoff/local-checkpoints/op05_populated_before_corrected_replay_20261218.dump",
+        "status": "??",
+        "classification": "local_recovery_archive",
+        "proposed_action": "Preserve locally; never stage in application release"
+      },
+      {
+        "path": "omnispace-operations/handoff/local-checkpoints/op05_populated_final_20261218.dump",
+        "status": "??",
+        "classification": "local_recovery_archive",
+        "proposed_action": "Preserve locally; never stage in application release"
+      },
+      {
+        "path": "omnispace-operations/handoff/local-checkpoints/op06b_clean_stack_before_population_20261218.dump",
+        "status": "??",
+        "classification": "local_recovery_archive",
+        "proposed_action": "Preserve locally; never stage in application release"
+      },
+      {
+        "path": "omnispace-operations/handoff/local-checkpoints/op06b_corrected_successor_final_20261218.dump",
+        "status": "??",
+        "classification": "local_recovery_archive",
+        "proposed_action": "Preserve locally; never stage in application release"
+      },
+      {
+        "path": "omnispace-operations/handoff/local-checkpoints/op06b_successor_before_rebuild_20261218.dump",
+        "status": "??",
+        "classification": "local_recovery_archive",
+        "proposed_action": "Preserve locally; never stage in application release"
+      },
+      {
+        "path": "omnispace-operations/handoff/op06b_acceptance_checks_2026-12-18.csv",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/op06b_acceptance_checks_2026-12-18.json",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/op06b_successor_acceptance_2026-12-18.csv",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/op06b_successor_acceptance_2026-12-18.json",
+        "status": "??",
+        "classification": "handoff_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/workstream-c-screenshots/customer-desktop.png",
+        "status": "??",
+        "classification": "visual_acceptance_evidence",
+        "proposed_action": "Retain as handoff evidence; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/workstream-c-screenshots/customer-mobile.png",
+        "status": "??",
+        "classification": "visual_acceptance_evidence",
+        "proposed_action": "Retain as handoff evidence; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/workstream-c-screenshots/managerial-desktop.png",
+        "status": "??",
+        "classification": "visual_acceptance_evidence",
+        "proposed_action": "Retain as handoff evidence; not runtime"
+      },
+      {
+        "path": "omnispace-operations/handoff/workstream-c-screenshots/managerial-mobile.png",
+        "status": "??",
+        "classification": "visual_acceptance_evidence",
+        "proposed_action": "Retain as handoff evidence; not runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/bootstrap_op06b_local_admin.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/check_database_object_access.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/check_migration_security_gate.py",
+        "status": "??",
+        "classification": "migration_security_gate",
+        "proposed_action": "Include with migration review; does not deploy migrations"
+      },
+      {
+        "path": "omnispace-operations/scripts/check_replacement_staging_acceptance.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/check_replacement_staging_comprehensive.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/disposable_auth_acceptance.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/disposable_auth_acceptance_v10.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/disposable_auth_acceptance_v11.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/disposable_auth_acceptance_v8.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/disposable_auth_acceptance_v9.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/generate_op05_history_20261218.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/generate_op06b_history_20261218.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/omnispace_rev2_local_acceptance.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/omnispace_rev2_local_acceptance_v11.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/op06b_auth_acceptance_reference_stack.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/prepare_disposable_auth_acceptance_v8.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/prepare_disposable_local_acceptance.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/prepare_disposable_rev2_auth_v10.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/prepare_disposable_rev2_auth_v11.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/prepare_disposable_rev2_auth_v9.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/prepare_staff_roster_reconciliation_plan.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/run_financial_acceptance_local.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/run_op06b_acceptance_local.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/run_op06b_successor_acceptance_20261218.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/run_optional_discount_allocator_local.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/run_security_acceptance_local.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/test_replacement_admin_bootstrap_local.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/validate_description_refresh_20261218.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/validate_progear_master_data_bundle.py",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/verify_clean_local_api_access.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/verify_clean_local_auth_mfa.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/verify_disposable_auth_v10.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/verify_disposable_auth_v11.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/verify_disposable_auth_v8.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/verify_disposable_auth_v9.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/verify_disposable_local_auth.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/scripts/verify_disposable_rev2_v11.ps1",
+        "status": "??",
+        "classification": "local_acceptance_or_data_tooling",
+        "proposed_action": "Retain for controlled local review; do not deploy as API runtime"
+      },
+      {
+        "path": "omnispace-operations/supabase/.gitignore",
+        "status": "??",
+        "classification": "database_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/supabase/README.md",
+        "status": "??",
+        "classification": "database_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/supabase/config.jsonc",
+        "status": "??",
+        "classification": "local_supabase_configuration",
+        "proposed_action": "Exclude from hosted runtime; local project-specific state"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/README.md",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/activities.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/activity_classification_map.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/activity_classifications.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/brands.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/business_settings.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/departments.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/inventory_locations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/load_master_data_local.psql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/manifest.json",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/product_activities.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/product_audiences.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/product_variants.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/products.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/suppliers.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/master-data-20261217/validate_master_data_after_load.sql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/apply_local_master_overlays.psql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/apply_staff_roster_local.psql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/create_historical_catalog_extension.psql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/database_results/acceptance_counts.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/database_results/annual_financial_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/database_results/channel_financial_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/database_results/department_sales_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/database_results/ending_inventory_department_location.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/database_results/ending_inventory_location.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/database_results/monthly_financial_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/export_op05_database_results.psql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/annual_financial_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/assumptions_provenance.json",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/cancellations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/channel_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/cost_layers.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/customers.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/damage.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/department_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/ending_inventory_by_department_location.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/fulfillment_history.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/fulfillments.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/generation_summary.json",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/monthly_financial_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/orders.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/payments.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/purchase_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/purchases.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/receipt_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/receipts.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/refunds.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/reservations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/return_disposition_ledger.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/return_dispositions.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/return_inspections.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/return_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/return_receipt_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/return_receipts.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/return_restorations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/returns.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/sale_cost_allocations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/sale_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/generated/transfers.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/import_historical_operations_local.psql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/supplier_specializations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op05-20261218/validate_op05_history_readonly.sql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/apply_staff_roster_op06b_local.psql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/correct_local_inventory_event_timestamps.psql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/annual_financial_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/assumptions_provenance.json",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/cancellations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/channel_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/cost_layers.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/customers.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/damage.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/department_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/discount_codes.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/discount_redemptions.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/ending_inventory_by_department_location.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/fulfillment_history.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/fulfillments.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/generation_summary.json",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/monthly_financial_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/orders.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/payments.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/purchase_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/purchases.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/receipt_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/receipts.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/refunds.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/reservations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/return_disposition_ledger.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/return_dispositions.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/return_inspections.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/return_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/return_receipt_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/return_receipts.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/return_restorations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/returns.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/sale_cost_allocations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/sale_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated/transfers.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/annual_financial_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/assumptions_provenance.json",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/cancellations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/channel_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/cost_layers.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/customers.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/damage.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/department_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/discount_codes.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/discount_redemptions.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/ending_inventory_by_department_location.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/fulfillment_history.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/fulfillments.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/generation_summary.json",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/monthly_financial_summary.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/orders.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/payments.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/purchase_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/purchases.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/receipt_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/receipts.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/refunds.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/reservations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/return_disposition_ledger.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/return_dispositions.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/return_inspections.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/return_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/return_receipt_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/return_receipts.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/return_restorations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/returns.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/sale_cost_allocations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/sale_items.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/transfers.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/import_historical_operations_cutoff_corrected_local.psql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/import_historical_operations_local.psql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/README.md",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/activities.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/activity_classification_map.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/activity_classifications.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/brands.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/business_settings.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/departments.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/inventory_locations.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/load_master_data_local.psql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/manifest.json",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/product_activities.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/product_audiences.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/product_variants.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/products.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/suppliers.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/validate_master_data_after_load.sql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/op06b-20261218/validate_op06b_populated_readonly.sql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/staff-roster-reconciliation-20261217/README.md",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/staff-roster-reconciliation-20261217/current_staff_snapshot.template.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/staff-roster-reconciliation-20261217/existing_staff_mapping.template.csv",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/initialization/validate_inventory_opening_balance_readonly.sql",
+        "status": "??",
+        "classification": "staging_initialization_or_generated_data",
+        "proposed_action": "Keep separate; import only after approval/checksum/capacity gates"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261214000_restore_public_rls_ddl_event_trigger.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261215002_staff_positions_and_admin_scope.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261215003_staff_access_state_and_audit.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261215004_staff_revocation_timestamp_precision.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261215005_staff_employment_window_authorization.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261215006_staff_business_timezone_authorization.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216001_restrict_operational_table_client_access.sql.superseded",
+        "status": "??",
+        "classification": "superseded_or_unapproved_migration",
+        "proposed_action": "Exclude from active release; preserve for review"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216002_restrict_privileged_function_client_execution.sql.superseded",
+        "status": "??",
+        "classification": "superseded_or_unapproved_migration",
+        "proposed_action": "Exclude from active release; preserve for review"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216003_scoped_operational_and_rpc_access.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216004_require_aal2_for_privileged_staff_rls.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216005_skip_customer_profiles_for_staff_auth.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216006_revoke_staff_refresh_sessions.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216007_fix_refresh_session_trigger_search_path.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216008_align_sales_channels_with_omnispace.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216009_attribute_inventory_and_purchase_actors.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216010_capture_pos_fifo_cost_allocations.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216011_transfer_fifo_cost_layers.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216012_allow_partial_pos_cost_coverage.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216013_add_purchase_updated_at.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216014_fix_cancellation_reservation_release.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261218001_add_product_variant_attributes.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261218002_update_product_rpc_variant_attributes.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261218003_historical_product_lifecycle.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261218004_restrict_product_variants_client_writes.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261218005_restrict_product_creation_rpc_execution.sql",
+        "status": "??",
+        "classification": "active_database_migration",
+        "proposed_action": "Separate hosted staging install only after authorization"
+      },
+      {
+        "path": "omnispace-operations/supabase/omnispace_sync/010_progear_change_tracking.sql",
+        "status": "??",
+        "classification": "deferred_omnispace_integration_package",
+        "proposed_action": "Preserve; not needed for hosted app"
+      },
+      {
+        "path": "omnispace-operations/supabase/omnispace_sync/010_progear_change_tracking_rollback.sql",
+        "status": "??",
+        "classification": "deferred_omnispace_integration_package",
+        "proposed_action": "Preserve; not needed for hosted app"
+      },
+      {
+        "path": "omnispace-operations/supabase/omnispace_sync/020_omnispace_api_adapter.sql",
+        "status": "??",
+        "classification": "deferred_omnispace_integration_package",
+        "proposed_action": "Preserve; not needed for hosted app"
+      },
+      {
+        "path": "omnispace-operations/supabase/omnispace_sync/020_omnispace_api_adapter_rollback.sql",
+        "status": "??",
+        "classification": "deferred_omnispace_integration_package",
+        "proposed_action": "Preserve; not needed for hosted app"
+      },
+      {
+        "path": "omnispace-operations/supabase/omnispace_sync/030_omnispace_sync_access.sql",
+        "status": "??",
+        "classification": "deferred_omnispace_integration_package",
+        "proposed_action": "Preserve; not needed for hosted app"
+      },
+      {
+        "path": "omnispace-operations/supabase/optional_migrations/20261214013_use_largest_remainder_for_line_discounts.sql",
+        "status": "??",
+        "classification": "superseded_or_unapproved_migration",
+        "proposed_action": "Exclude from active release; preserve for review"
+      },
+      {
+        "path": "omnispace-operations/supabase/optional_migrations/20261216003_largest_remainder_from_reservation_snapshot.sql.txt",
+        "status": "??",
+        "classification": "superseded_or_unapproved_migration",
+        "proposed_action": "Exclude from active release; preserve for review"
+      },
+      {
+        "path": "omnispace-operations/supabase/progear_approved_staff_roster_seed.sql",
+        "status": "??",
+        "classification": "separate_staging_data_input",
+        "proposed_action": "Not in application release; separate import authorization/checksum required"
+      },
+      {
+        "path": "omnispace-operations/supabase/rollbacks/20261215001_restore_omnispace_updated_at_triggers_rollback.sql",
+        "status": "??",
+        "classification": "migration_rollback_support",
+        "proposed_action": "Retain as separate reviewed rollback package"
+      },
+      {
+        "path": "omnispace-operations/supabase/rollbacks/20261215002_staff_positions_and_admin_scope_rollback.sql",
+        "status": "??",
+        "classification": "migration_rollback_support",
+        "proposed_action": "Retain as separate reviewed rollback package"
+      },
+      {
+        "path": "omnispace-operations/supabase/rollbacks/20261215003_staff_access_state_and_audit_rollback.sql",
+        "status": "??",
+        "classification": "migration_rollback_support",
+        "proposed_action": "Retain as separate reviewed rollback package"
+      },
+      {
+        "path": "omnispace-operations/supabase/rollbacks/20261215004_staff_revocation_timestamp_precision_rollback.sql",
+        "status": "??",
+        "classification": "migration_rollback_support",
+        "proposed_action": "Retain as separate reviewed rollback package"
+      },
+      {
+        "path": "omnispace-operations/supabase/rollbacks/20261215005_staff_employment_window_authorization_rollback.sql",
+        "status": "??",
+        "classification": "migration_rollback_support",
+        "proposed_action": "Retain as separate reviewed rollback package"
+      },
+      {
+        "path": "omnispace-operations/supabase/rollbacks/20261215006_staff_business_timezone_authorization_rollback.sql",
+        "status": "??",
+        "classification": "migration_rollback_support",
+        "proposed_action": "Retain as separate reviewed rollback package"
+      },
+      {
+        "path": "omnispace-operations/supabase/security/database_object_access_manifest.json",
+        "status": "??",
+        "classification": "security_configuration_manifests",
+        "proposed_action": "Include with migration release review"
+      },
+      {
+        "path": "omnispace-operations/supabase/security/migration_security_manifest.json",
+        "status": "??",
+        "classification": "security_configuration_manifests",
+        "proposed_action": "Include with migration release review"
+      },
+      {
+        "path": "omnispace-operations/supabase/security/replacement_staging_architecture_manifest.json",
+        "status": "??",
+        "classification": "security_configuration_manifests",
+        "proposed_action": "Include with migration release review"
+      },
+      {
+        "path": "omnispace-operations/supabase/seed_progear_36_month_operations.md",
+        "status": "??",
+        "classification": "database_documentation",
+        "proposed_action": "Retain for review; not runtime"
+      },
+      {
+        "path": "omnispace-operations/supabase/seed_progear_36_month_operations.sql",
+        "status": "??",
+        "classification": "separate_staging_data_input",
+        "proposed_action": "Not in application release; separate import authorization/checksum required"
+      },
+      {
+        "path": "omnispace-operations/supabase/seed_progear_36_months.sql",
+        "status": "??",
+        "classification": "legacy_unusable_seed",
+        "proposed_action": "Exclude; superseded/broken version"
+      },
+      {
+        "path": "omnispace-operations/supabase/supabase.lock",
+        "status": "??",
+        "classification": "local_supabase_configuration",
+        "proposed_action": "Exclude from hosted runtime; local project-specific state"
+      },
+      {
+        "path": "omnispace-operations/supabase/superseded_drafts/20261216001_restrict_operational_table_client_access.sql",
+        "status": "??",
+        "classification": "superseded_or_unapproved_migration",
+        "proposed_action": "Exclude from active release; preserve for review"
+      },
+      {
+        "path": "omnispace-operations/supabase/superseded_drafts/20261216002_restrict_privileged_function_client_execution.sql",
+        "status": "??",
+        "classification": "superseded_or_unapproved_migration",
+        "proposed_action": "Exclude from active release; preserve for review"
+      },
+      {
+        "path": "omnispace-operations/supabase/superseded_drafts/security_access_acceptance_draft.sql",
+        "status": "??",
+        "classification": "superseded_or_unapproved_migration",
+        "proposed_action": "Exclude from active release; preserve for review"
+      },
+      {
+        "path": "omnispace-operations/supabase/tests/20261218_migration_18001_acceptance.sql",
+        "status": "??",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "omnispace-operations/supabase/tests/20261218_update_product_attributes_acceptance.sql",
+        "status": "??",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "omnispace-operations/supabase/tests/financial_workflow_local_acceptance.sql",
+        "status": "??",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "omnispace-operations/supabase/tests/op06b_validator_negative_acceptance.sql",
+        "status": "??",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "omnispace-operations/supabase/tests/optional_discount_allocator_local_acceptance.sql",
+        "status": "??",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "omnispace-operations/supabase/tests/replacement_staging_catalog_readonly.sql",
+        "status": "??",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "omnispace-operations/supabase/tests/replacement_staging_full_catalog_readonly.sql",
+        "status": "??",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "omnispace-operations/supabase/tests/security_access_acceptance.sql",
+        "status": "??",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "omnispace-operations/supabase/tests/security_behavior_acceptance.sql",
+        "status": "??",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "omnispace-operations/supabase/tests/staging_containment_privilege_readback.sql",
+        "status": "??",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "omnispace-operations/supabase/validate_progear_36_month_operations.sql",
+        "status": "??",
+        "classification": "other_review_required",
+        "proposed_action": "Do not include until explicitly classified"
+      },
+      {
+        "path": "omnispace-operations/tests/conftest.py",
+        "status": "??",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "omnispace-operations/tests/test_auth_mfa.py",
+        "status": "??",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "omnispace-operations/tests/test_environment_isolation.py",
+        "status": "??",
+        "classification": "acceptance_tests",
+        "proposed_action": "Retain for verification; not runtime"
+      },
+      {
+        "path": "public/ASSET_INVENTORY.md",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "public/images/activity-editorial-grid.png",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "public/images/department-balls-games-accessories.webp",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "public/images/department-camping-outdoor-gear.webp",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "public/images/department-fitness-training.webp",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "public/images/department-protective-gear.webp",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "public/images/department-sports-apparel.webp",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "public/images/department-sports-bags-accessories.webp",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "public/images/department-sports-equipment.webp",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "public/images/department-sports-footwear.webp",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "public/images/empty-catalog.svg",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "public/images/empty-search.svg",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "public/images/product-image-placeholder.svg",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "public/images/progear-home-hero.webp",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "public/images/progear-mark.svg",
+        "status": "??",
+        "classification": "frontend_static_assets",
+        "proposed_action": "Include; no credentials"
+      },
+      {
+        "path": "render.yaml",
+        "status": "??",
+        "classification": "deployment_configuration",
+        "proposed_action": "Include in proposed release; Free plan; autoDeploy false"
+      },
+      {
+        "path": "src/app/auth/reset-password/page.tsx",
+        "status": "??",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/app/icon.svg",
+        "status": "??",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/app/staff/accept-invitation/page.tsx",
+        "status": "??",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/reviews/ReviewsPage.tsx",
+        "status": "??",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "src/components/ui/ManagerDialog.tsx",
+        "status": "??",
+        "classification": "frontend_application_source",
+        "proposed_action": "Include in Vercel release snapshot"
+      },
+      {
+        "path": "supabase/.temp/cli-latest",
+        "status": "??",
+        "classification": "local_cli_state",
+        "proposed_action": "Exclude; local project reference/tool state"
+      },
+      {
+        "path": "supabase/.temp/gotrue-version",
+        "status": "??",
+        "classification": "local_cli_state",
+        "proposed_action": "Exclude; local project reference/tool state"
+      },
+      {
+        "path": "supabase/.temp/linked-project.json",
+        "status": "??",
+        "classification": "local_cli_state",
+        "proposed_action": "Exclude; local project reference/tool state"
+      },
+      {
+        "path": "supabase/.temp/pooler-url",
+        "status": "??",
+        "classification": "local_cli_state",
+        "proposed_action": "Exclude; local project reference/tool state"
+      },
+      {
+        "path": "supabase/.temp/postgres-version",
+        "status": "??",
+        "classification": "local_cli_state",
+        "proposed_action": "Exclude; local project reference/tool state"
+      },
+      {
+        "path": "supabase/.temp/project-ref",
+        "status": "??",
+        "classification": "local_cli_state",
+        "proposed_action": "Exclude; local project reference/tool state"
+      },
+      {
+        "path": "supabase/.temp/rest-version",
+        "status": "??",
+        "classification": "local_cli_state",
+        "proposed_action": "Exclude; local project reference/tool state"
+      },
+      {
+        "path": "supabase/.temp/storage-migration",
+        "status": "??",
+        "classification": "local_cli_state",
+        "proposed_action": "Exclude; local project reference/tool state"
+      },
+      {
+        "path": "supabase/.temp/storage-version",
+        "status": "??",
+        "classification": "local_cli_state",
+        "proposed_action": "Exclude; local project reference/tool state"
+      },
+      {
+        "path": "supabase/schema_export_20261214.sql",
+        "status": "??",
+        "classification": "archived_schema_export",
+        "proposed_action": "Retain for reference; migrations are authoritative"
+      },
+      {
+        "path": "supabase/schema_export_20261214_updated.sql",
+        "status": "??",
+        "classification": "archived_schema_export",
+        "proposed_action": "Retain for reference; migrations are authoritative"
+      },
+      {
+        "path": "omnispace-operations/handoff/HOSTING_RELEASE_FILE_MANIFEST_2026-12-18.json",
+        "status": "??",
+        "classification": "release_preparation_manifest",
+        "proposed_action": "Review-only; do not auto-stage"
+      },
+      {
+        "classification": "handoff_documentation",
+        "status": "??",
+        "proposed_action": "Retain as local preparation evidence; include only after release review",
+        "path": "omnispace-operations/handoff/REPLACEMENT_STAGING_V2_PREFLIGHT_2026-12-18.md"
+      },
+      {
+        "classification": "read_only_hosted_preflight",
+        "status": "??",
+        "proposed_action": "Retain as review artifact; execute only after separate authorization",
+        "path": "omnispace-operations/supabase/preflight/replacement_staging_v2_readonly_preflight.sql"
+      }
+    ]
+  },
+  "proposed_release": {
+    "frontend_application": {
+      "files": [
+        "src/app/favicon.ico",
+        "src/app/globals.backup.css",
+        "src/app/globals.css",
+        "src/app/icon.svg",
+        "src/app/layout.backup.tsx",
+        "src/app/layout.tsx",
+        "src/app/page.backup.tsx",
+        "src/app/page.tsx",
+        "src/app/auth/reset-password/page.tsx",
+        "src/app/customer/customer.module.css",
+        "src/app/customer/page.tsx",
+        "src/app/managerial/page.tsx",
+        "src/app/staff/accept-invitation/page.tsx",
+        "src/components/auth/AuthGate.tsx",
+        "src/components/cancellations/CancellationsPage.tsx",
+        "src/components/customers/CustomersPage.tsx",
+        "src/components/inventory/InventoryPage.tsx",
+        "src/components/managerial/ManagerialApp.backup.tsx",
+        "src/components/managerial/ManagerialApp.tsx",
+        "src/components/managerial/SettingsPage.tsx",
+        "src/components/orders/OnlineOrdersPage.tsx",
+        "src/components/payments/PaymentsPage.tsx",
+        "src/components/products/ProductsPage.backup.tsx",
+        "src/components/products/ProductsPage.tsx",
+        "src/components/purchasing/SuppliersPurchasingPage.tsx",
+        "src/components/reports/ReportsPage.css",
+        "src/components/reports/ReportsPage.tsx",
+        "src/components/returns/ReturnsCancellationsPage.tsx",
+        "src/components/returns/ReturnsPage.tsx",
+        "src/components/reviews/ReviewsPage.tsx",
+        "src/components/sales/POSPage.tsx",
+        "src/components/staff/StaffPage.tsx",
+        "src/components/ui/ManagerDialog.tsx",
+        "src/lib/supabase.ts"
+      ],
+      "build_files": [
+        "package.json",
+        "package-lock.json",
+        "next.config.ts"
+      ]
+    },
+    "frontend_static_assets": [
+      "public/ASSET_INVENTORY.md",
+      "public/file.svg",
+      "public/globe.svg",
+      "public/next.svg",
+      "public/vercel.svg",
+      "public/window.svg",
+      "public/images/activity-editorial-grid.png",
+      "public/images/department-balls-games-accessories.webp",
+      "public/images/department-camping-outdoor-gear.webp",
+      "public/images/department-fitness-training.webp",
+      "public/images/department-protective-gear.webp",
+      "public/images/department-sports-apparel.webp",
+      "public/images/department-sports-bags-accessories.webp",
+      "public/images/department-sports-equipment.webp",
+      "public/images/department-sports-footwear.webp",
+      "public/images/empty-catalog.svg",
+      "public/images/empty-search.svg",
+      "public/images/product-image-placeholder.svg",
+      "public/images/progear-home-hero.webp",
+      "public/images/progear-mark.svg"
+    ],
+    "backend_application": {
+      "python_source_files": [
+        "omnispace-operations/backend/auth.py",
+        "omnispace-operations/backend/environment.py",
+        "omnispace-operations/backend/main.py",
+        "omnispace-operations/backend/permissions.py",
+        "omnispace-operations/backend/staff_scope.py",
+        "omnispace-operations/backend/supabase_client.py",
+        "omnispace-operations/backend/user_service.py",
+        "omnispace-operations/backend/routers/activities.py",
+        "omnispace-operations/backend/routers/auth.py",
+        "omnispace-operations/backend/routers/brands.py",
+        "omnispace-operations/backend/routers/cancellations.py",
+        "omnispace-operations/backend/routers/checkout.py",
+        "omnispace-operations/backend/routers/customers.py",
+        "omnispace-operations/backend/routers/departments.py",
+        "omnispace-operations/backend/routers/inventory.py",
+        "omnispace-operations/backend/routers/loyalty.py",
+        "omnispace-operations/backend/routers/orders.py",
+        "omnispace-operations/backend/routers/payments.py",
+        "omnispace-operations/backend/routers/pos.py",
+        "omnispace-operations/backend/routers/products.py",
+        "omnispace-operations/backend/routers/purchases.py",
+        "omnispace-operations/backend/routers/reports.py",
+        "omnispace-operations/backend/routers/returns.py",
+        "omnispace-operations/backend/routers/reviews.py",
+        "omnispace-operations/backend/routers/settings.py",
+        "omnispace-operations/backend/routers/staff.py",
+        "omnispace-operations/backend/routers/suppliers.py",
+        "omnispace-operations/backend/routers/wishlist.py",
+        "omnispace-operations/backend/schemas/activity.py",
+        "omnispace-operations/backend/schemas/brand.py",
+        "omnispace-operations/backend/schemas/checkout.py",
+        "omnispace-operations/backend/schemas/customer.py",
+        "omnispace-operations/backend/schemas/inventory.py",
+        "omnispace-operations/backend/schemas/loyalty.py",
+        "omnispace-operations/backend/schemas/pos.py",
+        "omnispace-operations/backend/schemas/product_import.py",
+        "omnispace-operations/backend/schemas/product.py",
+        "omnispace-operations/backend/schemas/purchase.py",
+        "omnispace-operations/backend/schemas/returns.py",
+        "omnispace-operations/backend/schemas/review.py",
+        "omnispace-operations/backend/schemas/settings.py",
+        "omnispace-operations/backend/schemas/staff.py",
+        "omnispace-operations/backend/schemas/supplier.py",
+        "omnispace-operations/backend/services/activity_service.py",
+        "omnispace-operations/backend/services/brand_service.py",
+        "omnispace-operations/backend/services/cancellation_service.py",
+        "omnispace-operations/backend/services/checkout_service.py",
+        "omnispace-operations/backend/services/customer_service.py",
+        "omnispace-operations/backend/services/department_service.py",
+        "omnispace-operations/backend/services/inventory_service.py",
+        "omnispace-operations/backend/services/loyalty_service.py",
+        "omnispace-operations/backend/services/order_fulfillment_service.py",
+        "omnispace-operations/backend/services/payment_scheduler.py",
+        "omnispace-operations/backend/services/payment_service.py",
+        "omnispace-operations/backend/services/pos_service.py",
+        "omnispace-operations/backend/services/product_service.py",
+        "omnispace-operations/backend/services/purchase_service.py",
+        "omnispace-operations/backend/services/report_service.py",
+        "omnispace-operations/backend/services/returns_service.py",
+        "omnispace-operations/backend/services/review_service.py",
+        "omnispace-operations/backend/services/settings_service.py",
+        "omnispace-operations/backend/services/staff_service.py",
+        "omnispace-operations/backend/services/supplier_service.py",
+        "omnispace-operations/backend/services/wishlist_service.py"
+      ],
+      "requirements": "omnispace-operations/requirements.txt",
+      "entrypoint": "backend.main:app"
+    },
+    "render_blueprint": "render.yaml",
+    "active_migrations": [
+      {
+        "path": "omnispace-operations/supabase/migrations/202611260001_create_departments.sql",
+        "sha256": "7AB6F89ECD0B7B5F15D5649B009648D8DD0A4C740035DF67C9E65E81969340B2"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202611260002_create_activities.sql",
+        "sha256": "2E430988580FDADE8F1A5C7F46CB9917DFD98958C538AF6523C23A552DDB6342"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202611260003_create_product_catalog.sql",
+        "sha256": "965667FDACADE1E3C030CF2185933687EF0156B9892E51A4D95C1E0A86DEC69D"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202611260004_create_inventory_purchasing.sql",
+        "sha256": "E8058A7459FE7504C063B0818D540CF9A013E7B6BD0D6EAC414B9FB4239AEC1B"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202611260005_create_sales_customers_returns.sql",
+        "sha256": "6C3AA0B341BCE374B53B58C5230D27D675622F71F7E945A771644CE069459D73"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202611260006_create_staff.sql",
+        "sha256": "DA3F5B674E834EDEE2C3647A56E9D2DDF981087E352E6CE47B6A7CDB38E6D96C"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612060007_link_staff_to_auth_users.sql",
+        "sha256": "3836B5F6B275CC971C554DE96EBEF7F2334D689ED43945539D61A04B62233EDE"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612060008_link_customers_to_auth_users.sql",
+        "sha256": "A5DB2E114C14476EA1018F0096C4E82ADAB03BC4E0EB42217690CC66C28C1799"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612060009_enable_rls_and_policies.sql",
+        "sha256": "17FE3948261E1483DCBDF24494E1AD767C5D42F19DB526D3E6A3D849538E67BB"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612090010_create_product_rpc.sql",
+        "sha256": "492138FCF6BCAE58D374DE8253C27F77050DFA94FA56B8DF514979231F10AA67"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612090011_create_update_product_rpc.sql",
+        "sha256": "3ADC99A8E3FCF7C9C8B1309374449EBF04858B075F46A9AB153475139E289019"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612100012_create_location_based_inventory.sql",
+        "sha256": "59994ECAEE772776B506C2499EEA6CA4AC38D27E9DAE7E143F5F4F2440764B91"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612100013_create_purchase_receiving_and_fifo.sql",
+        "sha256": "BF51875B7B6B9929825B34B97CB005F86AF3C5F10947E651A926126BF91C7391"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612110014_create_sales_foundation.sql",
+        "sha256": "A1FD57D08DBEF3A9870C9638BD65A4BE0D421DE1D4E7E3DE0FF2A7601C8669D7"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612110015_create_discount_foundation.sql",
+        "sha256": "A73D70776363960DB6C283BA67A1198DE3747320349E043F0BBAE167707E4EC0"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612110016_create_online_order_transaction.sql",
+        "sha256": "DA78E7FE1CB9A1041126F429E57DFE6D64F7A906D7D1B5D5313EA1E616637C5E"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612110017_bulk_product_import.sql",
+        "sha256": "B19FE0508B6664E591B15C5429FBFDAF4857DADD222F63C0E429F6500041B7B2"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612110018_inventory_adjustements_transfer.sql",
+        "sha256": "D889B078EB7A214E1647B257BE89F0683111B348178B39963A0D0FDBD0BF3985"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612110019_purchase_order_workflows.sql",
+        "sha256": "72BDE489DF36C1FF1DE9262C3A61B499C84AC5E482CE0826C8FBED6E36CCF310"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612110020_pos_transactions.sql",
+        "sha256": "0165B05FD19E590A3BABF598714AF1E353D4B59E30A4358DEE68F452C8E9A987"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612110021_create_sale_item_cost_layers.sql",
+        "sha256": "1349FE1BF3DA81112FC799759634F91B38EEA18F41D9454A58FA98C42DCFA9FA"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612110022_create_returns_refunds_workflow.sql",
+        "sha256": "CB8FF912B6A07B6A7EB9CE8B8F10A15150C23D5AE7534777704E3E82DE5A61F1"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612110023_process_refunds_and_restock_returns.sql",
+        "sha256": "F4844CC68C92C0F63A654A536FDB2995DEE8E918EA5C60F122DFEBCC13BC06DC"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612110024_return_receiving_inspection.sql",
+        "sha256": "C78724828CBA6F531BB9DAB19A1672C4F0B6D434ECF7FDD0EE490F19AD16F5EC"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612110025_process_return_disposition.sql",
+        "sha256": "0081621AAAFC263F83BC3E82CE1B7A36273126989B91BFCA4AEFF87C492B0D03"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612120015_update_create_product_rpc_variant_attributes.sql",
+        "sha256": "C657F722B5C278A4C87CD998720644D72981476EF94C00B1B172240EFC0A74E2"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612120026_supplier_return_claim_lifecycle.sql",
+        "sha256": "3C2CCA6CB37136A76D98C6C409E9E17D1364993FD46CC7002A550DB15DB97881"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612120027_online_payment_lifecycle.sql",
+        "sha256": "DBF3A3945961CA54F9107DA7242C00223B53EC1470DF706A2C73E39A2A50E738"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612120028_create_order_fulfillment_workflows.sql",
+        "sha256": "DA93E26E86CB759118244881B5E266CC770F06A68CEB13644757AFA4DD684265"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612120029_create_staff_payment_collection.sql",
+        "sha256": "B2E1B7EEA8C3FEB41FD104B7970E7B6EFA1BEDA0679F99FE15C1F8334565BD1B"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/202612120030_create_order_cancellation_workflow.sql",
+        "sha256": "992AE4E8934C29577D79314F2EA33B0CA73BA872149126C993FA11322A9DA0E1"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261213001_create_bulk_create_products.sql",
+        "sha256": "F93166DEAA5CBD78ED3E38664F0B237CD4302C35DA12BE371EE14D10F9879854"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261213002_add_staff_store_assignment.sql",
+        "sha256": "4899886998832164B8F444FFEAB05614A67E443089FA1D001E98C3CBFA7AD1C0"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261214000_restore_public_rls_ddl_event_trigger.sql",
+        "sha256": "121C38913E96858F637FB1E48B851A6EA889C60533200DFCA9FAA84AD294BA73"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261214001_create_customer_wishlists.sql",
+        "sha256": "999DA1C63E325BB99C5D370CAA3C0FA40AA835C1CAD64EE9277E5EB81B62F1CE"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261214002_create_product_reviews.sql",
+        "sha256": "5CBD59B0CBB7692F113802E698398EB8EB2079CADB074B4D81782760EF35423B"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261214003_create_customer_loyalty.sql",
+        "sha256": "6CF762A50662F639044389D8448E675215F3F318B6F9498D3AE00ED1671C668C"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261214004_create_loyalty_earning_trigger.sql",
+        "sha256": "10148E257069AE06B28BAC29B9ECB858785683619ED26640415D37769ED5A3F4"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261214005_create_loyalty_refund_reversal.sql",
+        "sha256": "0DD6D42F609C60F9EAF5F9C0A00105809EFD0A7B0495F14D9C4075044D1B3D0B"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261214006_add_loyalty_points_debt.sql",
+        "sha256": "6AFD39A6EF7C5174F83AFBA071705A8F2297BC86D4D17D3CB6CF171E39ADA501"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261214007_apply_admin_review_fixes.sql",
+        "sha256": "3E82EEDD8D750BDE278A8285B39B40B645DF05C502BDD83E667428497A1EDB83"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261214008_harden_security_advisor_findings.sql",
+        "sha256": "2650B99001955BE2842557AF63EA76A8611F996D801196DF5027129031772F49"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261214009_allocate_redeemed_discount_to_sale_items.sql",
+        "sha256": "6E82E576FA083758086841FD6A92785AE84496CB9D652382B72AC79D6691A411"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261214010_discount_aware_return_refunds.sql",
+        "sha256": "32D768E6A2C81C6587E88803E8102443A736A60FBFD21B96281B4F8B259CFD71"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261214011_enforce_refund_ceiling_on_updates.sql",
+        "sha256": "11BB81AD869737FED9CBD72BC9378132A5AAB646241C79236CE124DBC1238399"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261214012_sync_customer_auth_profiles.sql",
+        "sha256": "4FD819B95F7E061763AD9562A1FF205EAD716CC16B84380B6F2BAEF5813A9A15"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261215001_restore_omnispace_updated_at_triggers.sql",
+        "sha256": "94A34B9E23A68B7A3AB6198EA6893C30482542BC860C14ACB43F76371B1FBF0A"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261215002_staff_positions_and_admin_scope.sql",
+        "sha256": "1FF5205C5823351B4BA7051D945FF205062352731FE432D98692F287F2D5AC5A"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261215003_staff_access_state_and_audit.sql",
+        "sha256": "FC58372858F5FEEDE617BC4AC730886576DC6A5D596353676005CCF149F4F454"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261215004_staff_revocation_timestamp_precision.sql",
+        "sha256": "ABF7B66E52C80607310C20F9E241439C8BA5AF73E615B3A9A6837CAD0C2AD2D1"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261215005_staff_employment_window_authorization.sql",
+        "sha256": "0325A37110FE31689C8E88E8659043147734373FEA157BFA58453B5BC0157FAB"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261215006_staff_business_timezone_authorization.sql",
+        "sha256": "9D9C795F6E5F83B05BF1134ECD76874357866978B88E106BAEC152FC361CF5CE"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216003_scoped_operational_and_rpc_access.sql",
+        "sha256": "771244F3FE5FC7534A3251472A4C0A9B8595115F9C5ECF58AF2FE737923D9579"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216004_require_aal2_for_privileged_staff_rls.sql",
+        "sha256": "07FE2B5FD98C54A0B6EC20F9B13695B5D2F34B316378B5DE6BE06E98C8A1F5F7"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216005_skip_customer_profiles_for_staff_auth.sql",
+        "sha256": "E8F533471AAC04DAA0240169EB2CBB14E6F4E802D16927EC4F9A3BF722D49513"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216006_revoke_staff_refresh_sessions.sql",
+        "sha256": "C2120F76D7A49C13F7DCB0031A00A3BA8712AF56EC422D6022A9385252258782"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216007_fix_refresh_session_trigger_search_path.sql",
+        "sha256": "BDE96974C544F5DFB0002AE7A4EAAFDF461E899DF40CBC6FB729AFA3402809A2"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216008_align_sales_channels_with_omnispace.sql",
+        "sha256": "996FB6C8963122AD4F4BBAD845ACEC2AB5017679C66F68E382F7FB05540C26A9"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216009_attribute_inventory_and_purchase_actors.sql",
+        "sha256": "F9E8F885A56CD2A537ADC2D7987FE8C57716AF15B26C96C8799E023AB2E3891E"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216010_capture_pos_fifo_cost_allocations.sql",
+        "sha256": "D5953F0DDC5EAE4967C9E085171AF7DD120DB2648DF8E69DBB8734CDB47E7F47"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216011_transfer_fifo_cost_layers.sql",
+        "sha256": "2AB08080E30155BF82F0D7BA9871A7938C4B82B59AF906FC05B7E23C02D62AF2"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216012_allow_partial_pos_cost_coverage.sql",
+        "sha256": "E044A6DE45977C1FC7B102AFA2692263B5ECB9EAA4605DF2D98E55E5735E6981"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216013_add_purchase_updated_at.sql",
+        "sha256": "199590FBC1BFB24E5D0E86E3386776C75C230C44407416909DB660AC017622E6"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261216014_fix_cancellation_reservation_release.sql",
+        "sha256": "7587D3C88B0541DE8C5347376A3E301309911E521DDDDEB3ABB60EDB9007C62E"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261218001_add_product_variant_attributes.sql",
+        "sha256": "BC92F7997C6D27C145A05E41464C05B293C4A632C1AA0706C4B994ABEA38130C"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261218002_update_product_rpc_variant_attributes.sql",
+        "sha256": "B698DD426442B94FEA85056105446E480381049A0E861D4477F5FDAB03A26795"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261218003_historical_product_lifecycle.sql",
+        "sha256": "E024CF0DA989EFADE2D7D6508D74CB3BA3AA31E86F508D3B7F7A9D7885755635"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261218004_restrict_product_variants_client_writes.sql",
+        "sha256": "445B73543A4C8AAE2CEED402BFB01F983CC91027A03D20D34B0C9C5E9C60111B"
+      },
+      {
+        "path": "omnispace-operations/supabase/migrations/20261218005_restrict_product_creation_rpc_execution.sql",
+        "sha256": "33E4773F4AB850D2722C8DE3016040CB8C538E5BA82C135DF9C63DBAEE9B337E"
+      }
+    ],
+    "security_gate_and_manifests": [
+      "omnispace-operations/supabase/security/database_object_access_manifest.json",
+      "omnispace-operations/supabase/security/migration_security_manifest.json",
+      "omnispace-operations/supabase/security/replacement_staging_architecture_manifest.json",
+      ".github/workflows/progear-migration-security.yml",
+      "omnispace-operations/scripts/check_migration_security_gate.py"
+    ],
+    "rollback_files": [
+      "omnispace-operations/supabase/rollbacks/20261215001_restore_omnispace_updated_at_triggers_rollback.sql",
+      "omnispace-operations/supabase/rollbacks/20261215002_staff_positions_and_admin_scope_rollback.sql",
+      "omnispace-operations/supabase/rollbacks/20261215003_staff_access_state_and_audit_rollback.sql",
+      "omnispace-operations/supabase/rollbacks/20261215004_staff_revocation_timestamp_precision_rollback.sql",
+      "omnispace-operations/supabase/rollbacks/20261215005_staff_employment_window_authorization_rollback.sql",
+      "omnispace-operations/supabase/rollbacks/20261215006_staff_business_timezone_authorization_rollback.sql"
+    ]
+  },
+  "retain_separate_not_runtime": {
+    "acceptance_tests": [
+      "omnispace-operations/tests/conftest.py",
+      "omnispace-operations/tests/test_api_smoke.py",
+      "omnispace-operations/tests/test_auth_mfa.py",
+      "omnispace-operations/tests/test_environment_isolation.py",
+      "omnispace-operations/tests/test_permissions.py",
+      "omnispace-operations/tests/test_rpc_contracts.py",
+      "omnispace-operations/tests/__pycache__/conftest.cpython-314-pytest-9.2.0.pyc",
+      "omnispace-operations/tests/__pycache__/test_api_smoke.cpython-314-pytest-9.2.0.pyc",
+      "omnispace-operations/tests/__pycache__/test_auth_mfa.cpython-314-pytest-9.2.0.pyc",
+      "omnispace-operations/tests/__pycache__/test_environment_isolation.cpython-314-pytest-9.2.0.pyc",
+      "omnispace-operations/tests/__pycache__/test_permissions.cpython-314-pytest-9.2.0.pyc",
+      "omnispace-operations/tests/__pycache__/test_rpc_contracts.cpython-314-pytest-9.2.0.pyc",
+      "omnispace-operations/tests/__pycache__/test_rpc_contracts.cpython-314.pyc",
+      "omnispace-operations/supabase/tests/20261218_migration_18001_acceptance.sql",
+      "omnispace-operations/supabase/tests/20261218_update_product_attributes_acceptance.sql",
+      "omnispace-operations/supabase/tests/financial_workflow_local_acceptance.sql",
+      "omnispace-operations/supabase/tests/op06b_validator_negative_acceptance.sql",
+      "omnispace-operations/supabase/tests/optional_discount_allocator_local_acceptance.sql",
+      "omnispace-operations/supabase/tests/replacement_staging_catalog_readonly.sql",
+      "omnispace-operations/supabase/tests/replacement_staging_full_catalog_readonly.sql",
+      "omnispace-operations/supabase/tests/security_access_acceptance.sql",
+      "omnispace-operations/supabase/tests/security_behavior_acceptance.sql",
+      "omnispace-operations/supabase/tests/staging_containment_privilege_readback.sql"
+    ],
+    "handoff_documents": [
+      "omnispace-operations/handoff/AUTHORITATIVE_MIGRATION_MANIFEST_2026-12-16.md",
+      "omnispace-operations/handoff/FINAL_HISTORICAL_DATASET_CORRECTIONS_2026-12-18.md",
+      "omnispace-operations/handoff/FINAL_LOCAL_ACCEPTANCE_2026-12-17.md",
+      "omnispace-operations/handoff/HISTORICAL_STAFF_TURNOVER_SEED_REVIEW_2026-12-15.md",
+      "omnispace-operations/handoff/HOSTING_READINESS_ASSESSMENT_2026-12-18.md",
+      "omnispace-operations/handoff/HOSTING_RELEASE_PREPARATION_2026-12-18.md",
+      "omnispace-operations/handoff/MIGRATION_SECURITY_CANDIDATE_BASELINE_65_20261218.json",
+      "omnispace-operations/handoff/OLD_STAGING_PRESERVATION_MANIFEST_STATUS_2026-12-16.md",
+      "omnispace-operations/handoff/OLD_STAGING_PRESERVATION_OWNER_RUNBOOK_2026-12-16.md",
+      "omnispace-operations/handoff/OMNISPACE_REQUIREMENTS_REVIEW_2026-12-14.md",
+      "omnispace-operations/handoff/OMNISPACE_SUPERADMIN_RESPONSE_2026-12-15.md",
+      "omnispace-operations/handoff/OP_INITIALIZATION_ARTIFACT_SHA256_2026-12-17.txt",
+      "omnispace-operations/handoff/OP01_MASTER_DATA_SOURCE_INVENTORY_2026-12-17.md",
+      "omnispace-operations/handoff/OP02_STAFF_ROSTER_RECONCILIATION_2026-12-17.md",
+      "omnispace-operations/handoff/OP03_INVENTORY_OPENING_BALANCE_PROCEDURE_2026-12-17.md",
+      "omnispace-operations/handoff/OP04_CONTROLLED_PRODUCTION_INITIALIZATION_RUNBOOK_2026-12-17.md",
+      "omnispace-operations/handoff/op06b_acceptance_checks_2026-12-18.csv",
+      "omnispace-operations/handoff/op06b_acceptance_checks_2026-12-18.json",
+      "omnispace-operations/handoff/OP06B_ARTIFACT_SHA256_2026-12-18.txt",
+      "omnispace-operations/handoff/OP06B_POPULATED_APPLICATION_ACCEPTANCE_2026-12-18.md",
+      "omnispace-operations/handoff/op06b_successor_acceptance_2026-12-18.csv",
+      "omnispace-operations/handoff/op06b_successor_acceptance_2026-12-18.json",
+      "omnispace-operations/handoff/OPERATIONAL_INITIALIZATION_PREPARATION_2026-12-17.md",
+      "omnispace-operations/handoff/POPULATED_LOCAL_ACCEPTANCE_2026-12-18_IMPLEMENTED.md",
+      "omnispace-operations/handoff/POPULATED_LOCAL_ACCEPTANCE_2026-12-18.md",
+      "omnispace-operations/handoff/PRODUCT_DESCRIPTION_REFRESH_2026-12-15.csv",
+      "omnispace-operations/handoff/PRODUCT_DESCRIPTION_REFRESH_REVIEW_2026-12-18.csv",
+      "omnispace-operations/handoff/PRODUCT_IMAGE_COVERAGE_INVENTORY_2026-12-15.csv",
+      "omnispace-operations/handoff/ProGear_Super_Admin_Approval_Package_2026-12-15.zip",
+      "omnispace-operations/handoff/RELEASE_CANDIDATE_MIGRATION_MANIFEST_2026-12-18.json",
+      "omnispace-operations/handoff/REPLACEMENT_STAGING_ESTABLISHMENT_RUNBOOK_2026-12-17.md",
+      "omnispace-operations/handoff/REPLACEMENT_STAGING_PREPARATION_2026-12-17.md",
+      "omnispace-operations/handoff/REPLACEMENT_STAGING_READINESS_2026-12-17.md",
+      "omnispace-operations/handoff/REV2_PRODUCTION_PREFLIGHT_2026-12-15.md",
+      "omnispace-operations/handoff/REV2_STAGING_ACCEPTANCE_2026-12-15.md",
+      "omnispace-operations/handoff/REV2_STAGING_PREFLIGHT_2026-12-15.md",
+      "omnispace-operations/handoff/REVISED_HISTORICAL_DATASET_2026-12-18_IMPLEMENTED.md",
+      "omnispace-operations/handoff/REVISED_HISTORICAL_DATASET_2026-12-18.md",
+      "omnispace-operations/handoff/REVISED_INITIALIZATION_ARTIFACT_SHA256_2026-12-18_IMPLEMENTED.txt",
+      "omnispace-operations/handoff/REVISED_INITIALIZATION_ARTIFACT_SHA256_2026-12-18.txt",
+      "omnispace-operations/handoff/SCHEMA_EXPORT_2026-12-14.md",
+      "omnispace-operations/handoff/STAFFING_ADMIN_ACCESS_IMPLEMENTATION_2026-12-15.md",
+      "omnispace-operations/handoff/STAGING_CONTAINMENT_EXECUTION_2026-12-16.md",
+      "omnispace-operations/handoff/WORKSTREAM_C_PROGRESS_2026-12-15.md",
+      "omnispace-operations/handoff/REPLACEMENT_STAGING_V2_PREFLIGHT_2026-12-18.md"
+    ],
+    "visual_screenshots": [
+      "omnispace-operations/handoff/workstream-c-screenshots/customer-desktop.png",
+      "omnispace-operations/handoff/workstream-c-screenshots/customer-mobile.png",
+      "omnispace-operations/handoff/workstream-c-screenshots/managerial-desktop.png",
+      "omnispace-operations/handoff/workstream-c-screenshots/managerial-mobile.png"
+    ],
+    "staging_initialization_and_generated_files": [
+      "omnispace-operations/supabase/initialization/validate_inventory_opening_balance_readonly.sql",
+      "omnispace-operations/supabase/initialization/master-data-20261217/activities.csv",
+      "omnispace-operations/supabase/initialization/master-data-20261217/activity_classification_map.csv",
+      "omnispace-operations/supabase/initialization/master-data-20261217/activity_classifications.csv",
+      "omnispace-operations/supabase/initialization/master-data-20261217/brands.csv",
+      "omnispace-operations/supabase/initialization/master-data-20261217/business_settings.csv",
+      "omnispace-operations/supabase/initialization/master-data-20261217/departments.csv",
+      "omnispace-operations/supabase/initialization/master-data-20261217/inventory_locations.csv",
+      "omnispace-operations/supabase/initialization/master-data-20261217/load_master_data_local.psql",
+      "omnispace-operations/supabase/initialization/master-data-20261217/manifest.json",
+      "omnispace-operations/supabase/initialization/master-data-20261217/product_activities.csv",
+      "omnispace-operations/supabase/initialization/master-data-20261217/product_audiences.csv",
+      "omnispace-operations/supabase/initialization/master-data-20261217/product_variants.csv",
+      "omnispace-operations/supabase/initialization/master-data-20261217/products.csv",
+      "omnispace-operations/supabase/initialization/master-data-20261217/README.md",
+      "omnispace-operations/supabase/initialization/master-data-20261217/suppliers.csv",
+      "omnispace-operations/supabase/initialization/master-data-20261217/validate_master_data_after_load.sql",
+      "omnispace-operations/supabase/initialization/op05-20261218/apply_local_master_overlays.psql",
+      "omnispace-operations/supabase/initialization/op05-20261218/apply_staff_roster_local.psql",
+      "omnispace-operations/supabase/initialization/op05-20261218/create_historical_catalog_extension.psql",
+      "omnispace-operations/supabase/initialization/op05-20261218/export_op05_database_results.psql",
+      "omnispace-operations/supabase/initialization/op05-20261218/import_historical_operations_local.psql",
+      "omnispace-operations/supabase/initialization/op05-20261218/supplier_specializations.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/validate_op05_history_readonly.sql",
+      "omnispace-operations/supabase/initialization/op05-20261218/database_results/acceptance_counts.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/database_results/annual_financial_summary.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/database_results/channel_financial_summary.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/database_results/department_sales_summary.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/database_results/ending_inventory_department_location.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/database_results/ending_inventory_location.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/database_results/monthly_financial_summary.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/annual_financial_summary.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/assumptions_provenance.json",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/cancellations.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/channel_summary.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/cost_layers.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/customers.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/damage.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/department_summary.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/ending_inventory_by_department_location.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/fulfillment_history.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/fulfillments.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/generation_summary.json",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/monthly_financial_summary.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/orders.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/payments.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/purchase_items.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/purchases.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/receipt_items.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/receipts.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/refunds.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/reservations.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/return_disposition_ledger.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/return_dispositions.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/return_inspections.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/return_items.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/return_receipt_items.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/return_receipts.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/return_restorations.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/returns.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/sale_cost_allocations.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/sale_items.csv",
+      "omnispace-operations/supabase/initialization/op05-20261218/generated/transfers.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/apply_staff_roster_op06b_local.psql",
+      "omnispace-operations/supabase/initialization/op06b-20261218/correct_local_inventory_event_timestamps.psql",
+      "omnispace-operations/supabase/initialization/op06b-20261218/import_historical_operations_cutoff_corrected_local.psql",
+      "omnispace-operations/supabase/initialization/op06b-20261218/import_historical_operations_local.psql",
+      "omnispace-operations/supabase/initialization/op06b-20261218/validate_op06b_populated_readonly.sql",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/annual_financial_summary.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/assumptions_provenance.json",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/cancellations.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/channel_summary.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/cost_layers.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/customers.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/damage.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/department_summary.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/discount_codes.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/discount_redemptions.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/ending_inventory_by_department_location.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/fulfillment_history.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/fulfillments.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/generation_summary.json",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/monthly_financial_summary.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/orders.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/payments.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/purchase_items.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/purchases.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/receipt_items.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/receipts.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/refunds.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/reservations.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/return_disposition_ledger.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/return_dispositions.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/return_inspections.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/return_items.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/return_receipt_items.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/return_receipts.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/return_restorations.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/returns.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/sale_cost_allocations.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/sale_items.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated/transfers.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/annual_financial_summary.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/assumptions_provenance.json",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/cancellations.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/channel_summary.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/cost_layers.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/customers.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/damage.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/department_summary.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/discount_codes.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/discount_redemptions.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/ending_inventory_by_department_location.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/fulfillment_history.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/fulfillments.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/generation_summary.json",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/monthly_financial_summary.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/orders.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/payments.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/purchase_items.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/purchases.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/receipt_items.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/receipts.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/refunds.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/reservations.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/return_disposition_ledger.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/return_dispositions.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/return_inspections.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/return_items.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/return_receipt_items.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/return_receipts.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/return_restorations.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/returns.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/sale_cost_allocations.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/sale_items.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/generated_cutoff_corrected/transfers.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/activities.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/activity_classification_map.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/activity_classifications.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/brands.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/business_settings.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/departments.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/inventory_locations.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/load_master_data_local.psql",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/manifest.json",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/product_activities.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/product_audiences.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/product_variants.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/products.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/README.md",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/suppliers.csv",
+      "omnispace-operations/supabase/initialization/op06b-20261218/master-data-input/validate_master_data_after_load.sql",
+      "omnispace-operations/supabase/initialization/staff-roster-reconciliation-20261217/current_staff_snapshot.template.csv",
+      "omnispace-operations/supabase/initialization/staff-roster-reconciliation-20261217/existing_staff_mapping.template.csv",
+      "omnispace-operations/supabase/initialization/staff-roster-reconciliation-20261217/README.md"
+    ],
+    "separate_data_seeds": [
+      "omnispace-operations/supabase/progear_approved_staff_roster_seed.sql",
+      "omnispace-operations/supabase/seed_progear_36_month_operations.sql"
+    ],
+    "deferred_omnispace_sync": "omnispace-operations/supabase/omnispace_sync/**",
+    "local_test_scripts": "omnispace-operations/scripts/** except check_migration_security_gate.py",
+    "read_only_preflight_sql": "omnispace-operations/supabase/preflight/replacement_staging_v2_readonly_preflight.sql"
+  },
+  "excluded_from_release": {
+    "ignored_environment_files": [
+      ".env.local",
+      ".env.local.reconstruction",
+      "omnispace-operations/.env",
+      "omnispace-operations/.env.staging",
+      "omnispace-operations/.env.local.reconstruction",
+      "omnispace-operations/.env.staging-v2",
+      ".env.staging-v2.local"
+    ],
+    "local_supabase_cli_state": [
+      "supabase/.temp/cli-latest",
+      "supabase/.temp/gotrue-version",
+      "supabase/.temp/linked-project.json",
+      "supabase/.temp/pooler-url",
+      "supabase/.temp/postgres-version",
+      "supabase/.temp/project-ref",
+      "supabase/.temp/rest-version",
+      "supabase/.temp/storage-migration",
+      "supabase/.temp/storage-version"
+    ],
+    "local_database_checkpoints": [
+      "omnispace-operations/handoff/local-checkpoints/op05_checkpoint_before_load_20261218.dump",
+      "omnispace-operations/handoff/local-checkpoints/op05_checkpoint_overlays_roster_20261218.dump",
+      "omnispace-operations/handoff/local-checkpoints/op05_populated_before_corrected_replay_20261218.dump",
+      "omnispace-operations/handoff/local-checkpoints/op05_populated_final_20261218.dump",
+      "omnispace-operations/handoff/local-checkpoints/op06b_clean_stack_before_population_20261218.dump",
+      "omnispace-operations/handoff/local-checkpoints/op06b_corrected_successor_final_20261218.dump",
+      "omnispace-operations/handoff/local-checkpoints/op06b_successor_before_rebuild_20261218.dump"
+    ],
+    "archived_schema_exports": [
+      "supabase/schema_export_20261214_updated.sql",
+      "supabase/schema_export_20261214.sql"
+    ],
+    "optional_migrations": "omnispace-operations/supabase/optional_migrations/**",
+    "superseded_drafts": "omnispace-operations/supabase/superseded_drafts/** and *.superseded",
+    "legacy_seed": "omnispace-operations/supabase/seed_progear_36_months.sql",
+    "deleted_duplicate_migration_path": "omnispace-operations/supabase/migrations/20261215001_restore_omnispace_updated_at_triggers_rollback.sql"
+  },
+  "project_gates": {
+    "replacement_supabase_project_ref": "wdhtqcsfprttjfidvyzq",
+    "vercel_preview_origin": "Not available yet",
+    "allowlist_edits_pending": [
+      "omnispace-operations/backend/environment.py: replace only the staging project-reference/host mapping with the approved new ref and matching host",
+      "src/lib/supabase.ts: replace projectByEnvironment.staging with the same approved ref"
+    ],
+    "active_migration_hashes": "69/69 verified against RELEASE_CANDIDATE_MIGRATION_MANIFEST_2026-12-18.json",
+    "historical_postgres_size_bytes": 167335603,
+    "historical_postgres_size_pretty": "160 MB",
+    "historical_sales_count": 36410,
+    "supabase_free_database_quota_bytes": 500000000,
+    "budget": "PHP 0; free compute/storage plans only",
+    "replacement_supabase_project_url": "https://wdhtqcsfprttjfidvyzq.supabase.co",
+    "replacement_supabase_project_region": "ap-northeast-1 (Tokyo)",
+    "replacement_supabase_plan": "Free, Nano; healthy status owner-reported",
+    "paused_old_staging_project_ref": "corcfscscbttapyppyjy",
+    "hosted_preflight": "Completed read-only; CONDITIONAL due to Data API auto-exposure and exposed trigger function",
+    "migration_dry_run": "PASS: Supabase CLI 3.6.0 explicit target; 69/69 exact filename match; zero seeds/roles; no apply",
+    "runtime_allowlists": "Backend and frontend staging allowlists updated locally to replacement ID only; production mapping unchanged",
+    "ignored_profiles": [
+      "omnispace-operations/.env.staging-v2",
+      ".env.staging-v2.local"
+    ],
+    "preflight_sql": "omnispace-operations/supabase/preflight/replacement_staging_v2_readonly_preflight.sql",
+    "runbook": "omnispace-operations/handoff/REPLACEMENT_STAGING_V2_PREFLIGHT_2026-12-18.md",
+    "omnispace_rev2_checksum_status": "13/13 package file hashes match VERSIONS.md",
+    "staging_database_size_bytes": 11097779,
+    "staging_auth_users": 0,
+    "staging_auth_identities": 0,
+    "staging_public_table_count": 0,
+    "staging_migration_ledger": "Absent; all 69 migrations pending",
+    "staging_omnispace_sync_schema": "Absent",
+    "staging_data_api_exposed_schemas": [
+      "public",
+      "graphql_public"
+    ],
+    "staging_data_api_exposed_functions": [
+      "public.rls_auto_enable"
+    ],
+    "staging_auto_expose_new_tables": "Enabled; unchanged; separate authorization required before migration",
+    "staging_secret_key_notice": "Endpoint refused read-only metadata request and instructed key rotation; owner action required; key never printed"
+  }
+}

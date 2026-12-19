@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import ManagerDialog from "@/components/ui/ManagerDialog";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -47,13 +48,17 @@ const emptyForm: CustomerForm = {
   phone: "",
   address: "",
 };
+const PAGE_SIZE = 50;
 
 export default function CustomersPage({ permissions }: Props) {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [search, setSearch] = useState("");
+  const [currentPage, setCurrentPage] = useState(0);
   const [selectedCustomer, setSelectedCustomer] =
     useState<Customer | null>(null);
   const [history, setHistory] = useState<Sale[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const [form, setForm] = useState<CustomerForm>(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -61,6 +66,7 @@ export default function CustomersPage({ permissions }: Props) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const canCreate = permissions.includes("*") ||
     permissions.includes("customers.create");
@@ -70,6 +76,8 @@ export default function CustomersPage({ permissions }: Props) {
 
   const canViewHistory = permissions.includes("*") ||
     permissions.includes("customers.history.view");
+  const pageCount = Math.max(1, Math.ceil(customers.length / PAGE_SIZE));
+  const visibleCustomers = customers.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
   const getHeaders = useCallback(async () => {
     const { data, error } = await supabase.auth.getSession();
@@ -85,6 +93,7 @@ export default function CustomersPage({ permissions }: Props) {
   }, []);
 
   const loadCustomers = useCallback(async (term = "") => {
+    await Promise.resolve();
     try {
       setLoading(true);
       setError("");
@@ -115,8 +124,9 @@ export default function CustomersPage({ permissions }: Props) {
   }, [getHeaders]);
 
   useEffect(() => {
-    loadCustomers();
-  }, [loadCustomers]);
+    const task = window.setTimeout(() => void loadCustomers(search), search ? 250 : 0);
+    return () => window.clearTimeout(task);
+  }, [loadCustomers, search]);
 
   async function openCustomer(customer: Customer) {
     setSelectedCustomer(customer);
@@ -125,6 +135,8 @@ export default function CustomersPage({ permissions }: Props) {
   }
 
   function openCreateForm() {
+    setError("");
+    setSuccess("");
     setSelectedCustomer(null);
     setEditingId(null);
     setForm(emptyForm);
@@ -133,6 +145,8 @@ export default function CustomersPage({ permissions }: Props) {
   }
 
   function openEditForm(customer: Customer) {
+    setError("");
+    setSuccess("");
     setEditingId(customer.id);
     setForm({
       full_name: customer.full_name ?? "",
@@ -185,7 +199,8 @@ export default function CustomersPage({ permissions }: Props) {
       setShowForm(false);
       setEditingId(null);
       setForm(emptyForm);
-      setSelectedCustomer(result);
+      setSelectedCustomer(null);
+      setSuccess(isEditing ? "Customer details updated." : "Customer added.");
       await loadCustomers(search);
     } catch (err) {
       setError(
@@ -199,6 +214,8 @@ export default function CustomersPage({ permissions }: Props) {
   async function loadHistory(customer: Customer) {
     try {
       setError("");
+      setHistoryError("");
+      setHistoryLoading(true);
       setSelectedCustomer(customer);
       setShowHistory(true);
       setShowForm(false);
@@ -218,9 +235,11 @@ export default function CustomersPage({ permissions }: Props) {
 
       setHistory(result);
     } catch (err) {
-      setError(
+      setHistoryError(
         err instanceof Error ? err.message : "Unable to load history."
       );
+    } finally {
+      setHistoryLoading(false);
     }
   }
 
@@ -230,6 +249,7 @@ export default function CustomersPage({ permissions }: Props) {
     setShowHistory(false);
     setEditingId(null);
     setForm(emptyForm);
+    setError("");
   }
 
   const peso = (value: number | null) =>
@@ -251,7 +271,7 @@ export default function CustomersPage({ permissions }: Props) {
         {canCreate && (
           <button
             onClick={openCreateForm}
-            className="rounded-lg bg-black px-4 py-2 text-sm font-medium text-white"
+            className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#104c3b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
           >
             Add Customer
           </button>
@@ -260,25 +280,28 @@ export default function CustomersPage({ permissions }: Props) {
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <input
+          type="search"
+          aria-label="Search customers by name"
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
-            loadCustomers(event.target.value);
+            setCurrentPage(0);
           }}
           placeholder="Search customers by name..."
           className="w-full rounded-lg border px-4 py-2 text-sm"
         />
 
         <div className="rounded-lg border px-4 py-2 text-sm text-gray-600">
-          {customers.length} customers
+          {customers.length} {customers.length === 1 ? "customer" : "customers"} found
         </div>
       </div>
 
-      {error && (
+      {error && !showForm && !showHistory && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
         </div>
       )}
+      {success && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{success}</div>}
 
       <div className="overflow-x-auto rounded-xl border">
         <table className="w-full text-left text-sm">
@@ -302,11 +325,11 @@ export default function CustomersPage({ permissions }: Props) {
             ) : customers.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
-                  No customers found.
+                  {search.trim() ? "No customers match your search." : "No customer records are available yet."}
                 </td>
               </tr>
             ) : (
-              customers.map((customer) => (
+              visibleCustomers.map((customer) => (
                 <tr key={customer.id} className="border-t">
                   <td className="px-4 py-3 font-medium">
                     {customer.full_name}
@@ -326,7 +349,7 @@ export default function CustomersPage({ permissions }: Props) {
                     <div className="flex flex-wrap gap-2">
                       <button
                         onClick={() => openCustomer(customer)}
-                        className="text-blue-600 hover:underline"
+                        className="text-[#176b50] hover:underline"
                       >
                         View
                       </button>
@@ -334,7 +357,7 @@ export default function CustomersPage({ permissions }: Props) {
                       {canUpdate && (
                         <button
                           onClick={() => openEditForm(customer)}
-                          className="text-blue-600 hover:underline"
+                          className="text-[#176b50] hover:underline"
                         >
                           Edit
                         </button>
@@ -343,7 +366,7 @@ export default function CustomersPage({ permissions }: Props) {
                       {canViewHistory && (
                         <button
                           onClick={() => loadHistory(customer)}
-                          className="text-blue-600 hover:underline"
+                          className="text-[#176b50] hover:underline"
                         >
                           History
                         </button>
@@ -356,28 +379,17 @@ export default function CustomersPage({ permissions }: Props) {
           </tbody>
         </table>
       </div>
+      {!loading && !error && customers.length > PAGE_SIZE && <nav aria-label="Customer pages" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+        <span className="text-slate-600">Showing {currentPage * PAGE_SIZE + 1}–{Math.min((currentPage + 1) * PAGE_SIZE, customers.length)} of {customers.length} matching records</span>
+        <div className="flex gap-2"><button type="button" disabled={currentPage === 0} onClick={() => setCurrentPage((page) => Math.max(0, page - 1))} className="rounded-lg border border-slate-300 px-3 py-2 font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">Previous</button><span className="px-2 py-2 text-slate-600">Page {currentPage + 1} of {pageCount}</span><button type="button" disabled={currentPage + 1 >= pageCount} onClick={() => setCurrentPage((page) => Math.min(pageCount - 1, page + 1))} className="rounded-lg border border-slate-300 px-3 py-2 font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">Next</button></div>
+      </nav>}
 
       {(selectedCustomer || showForm) && (
-        <div className="rounded-xl border p-5">
-          <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">
-              {showForm
-                ? editingId
-                  ? "Edit Customer"
-                  : "Add Customer"
-                : showHistory
-                  ? "Purchase History"
-                  : "Customer Details"}
-            </h2>
-
-            <button
-              onClick={closePanel}
-              className="text-sm text-gray-500 hover:text-black"
-            >
-              Close
-            </button>
-          </div>
-
+        <ManagerDialog
+          title={showForm ? editingId ? "Edit customer" : "Add customer" : showHistory ? "Purchase history" : "Customer details"}
+          onClose={() => { if (!saving) closePanel(); }}
+        >
+          {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
           {showForm ? (
             <form onSubmit={submitCustomer} className="space-y-4">
               <div>
@@ -390,7 +402,7 @@ export default function CustomersPage({ permissions }: Props) {
                   onChange={(event) =>
                     setForm({ ...form, full_name: event.target.value })
                   }
-                  className="w-full rounded-lg border px-3 py-2"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-100"
                 />
               </div>
 
@@ -404,7 +416,7 @@ export default function CustomersPage({ permissions }: Props) {
                   onChange={(event) =>
                     setForm({ ...form, email: event.target.value })
                   }
-                  className="w-full rounded-lg border px-3 py-2"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-100"
                 />
               </div>
 
@@ -417,7 +429,7 @@ export default function CustomersPage({ permissions }: Props) {
                   onChange={(event) =>
                     setForm({ ...form, phone: event.target.value })
                   }
-                  className="w-full rounded-lg border px-3 py-2"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-100"
                 />
               </div>
 
@@ -430,18 +442,18 @@ export default function CustomersPage({ permissions }: Props) {
                   onChange={(event) =>
                     setForm({ ...form, address: event.target.value })
                   }
-                  className="w-full rounded-lg border px-3 py-2"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-100"
                   rows={3}
                 />
               </div>
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-lg bg-black px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
-              >
-                {saving ? "Saving..." : "Save Customer"}
-              </button>
+              <p className="text-xs leading-5 text-slate-500">This creates or updates a customer record only. It does not create a customer sign-in account or send an invitation.</p>
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+                <button type="button" onClick={closePanel} disabled={saving} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-50">Cancel</button>
+                <button type="submit" disabled={saving} className="rounded-lg bg-[#176b50] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#104c3b] disabled:opacity-50">
+                  {saving ? "Saving…" : editingId ? "Save changes" : "Add customer"}
+                </button>
+              </div>
             </form>
           ) : showHistory && selectedCustomer ? (
             <div className="space-y-4">
@@ -449,7 +461,10 @@ export default function CustomersPage({ permissions }: Props) {
                 Purchase records for {selectedCustomer.full_name}
               </p>
 
-              {history.length === 0 ? (
+              {historyError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{historyError}</div>}
+              {historyLoading ? (
+                <p role="status" className="py-6 text-center text-sm text-gray-500">Loading purchase history…</p>
+              ) : historyError ? null : history.length === 0 ? (
                 <p className="py-6 text-center text-sm text-gray-500">
                   No purchase history found.
                 </p>
@@ -524,7 +539,7 @@ export default function CustomersPage({ permissions }: Props) {
               </div>
             </div>
           ) : null}
-        </div>
+        </ManagerDialog>
       )}
     </div>
   );

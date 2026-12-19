@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import ManagerDialog from "../ui/ManagerDialog";
 
 type StaffRole =
   | "Admin"
@@ -15,10 +16,17 @@ type StaffRecord = {
   full_name: string;
   email: string;
   role: StaffRole;
+  job_title: string | null;
+  location_id: number | null;
+  employment_start_date: string | null;
+  employment_end_date: string | null;
   is_active: boolean;
+  provisioning_status: "invited" | "active" | "cancelled";
+  access_status: "active" | "suspended";
   created_at: string | null;
   auth_user_id: string | null;
 };
+type StaffLocation = { id: number; name: string; code: string; location_type: "Store" | "Warehouse"; is_active: boolean };
 
 type Props = {
   permissions: string[];
@@ -32,56 +40,40 @@ const ROLES: StaffRole[] = [
   "Inventory Staff",
   "Sales Staff",
 ];
+const POSITIONS: { title: string; role: StaffRole; locationType: StaffLocation["location_type"] | null }[] = [
+  { title: "Administrator", role: "Admin", locationType: null },
+  { title: "Store Manager", role: "Manager", locationType: "Store" },
+  { title: "Warehouse Manager", role: "Manager", locationType: "Warehouse" },
+  { title: "Warehouse Inventory Staff", role: "Inventory Staff", locationType: "Warehouse" },
+  { title: "Store Inventory Staff", role: "Inventory Staff", locationType: "Store" },
+  { title: "Sales Staff", role: "Sales Staff", locationType: "Store" },
+];
 
-const ROLE_ACCESS: Record<StaffRole, string[]> = {
-  Admin: [
-    "Full system access",
-    "Dashboard",
-    "Products and inventory",
-    "Suppliers and purchasing",
-    "Sales, POS and payments",
-    "Orders and fulfillment",
-    "Returns and cancellations",
-    "Customers",
-    "Staff management",
-    "Reports and analytics",
-    "Settings",
-  ],
-  Manager: [
-    "Dashboard",
-    "Products and inventory",
-    "Suppliers and purchasing",
-    "Sales and payments",
-    "Orders and fulfillment",
-    "Returns and cancellations",
-    "Customers",
-    "Staff directory (view only)",
-    "Reports and analytics",
-  ],
-  "Inventory Staff": [
-    "Dashboard",
-    "Products and inventory",
-    "Suppliers and purchasing",
-    "Returns restocking",
-    "Inventory and purchasing reports",
-    "Orders and fulfillment",
-  ],
-  "Sales Staff": [
-    "Dashboard",
-    "Product viewing",
-    "Sales, POS and payments",
-    "Customers",
-    "Returns and refunds",
-    "Sales and customer reports",
-    "Orders and fulfillment",
-    "Cancellation viewing",
-  ],
+const ROLE_ACCESS: Record<StaffRole, { view: string[]; operate: string[] }> = {
+  Admin: {
+    view: ["ProGear organization records across all modules"],
+    operate: ["Organization-wide administration of ProGear operations, staff, and settings"],
+  },
+  Manager: {
+    view: ["Dashboard, catalog, stock, suppliers, purchasing, sales, payments, customers, returns, reports, staff directory, orders, reviews, and loyalty"],
+    operate: ["Catalog, inventory, purchasing and receiving, sales and collections, customer records, returns and refunds, fulfillment and cancellations, review moderation, and loyalty"],
+  },
+  "Inventory Staff": {
+    view: ["Dashboard, catalog, inventory, suppliers, purchasing, orders, inventory reports, and purchasing reports"],
+    operate: ["Product maintenance, stock receiving and adjustments, transfers, supplier and purchase records, receiving, and order fulfillment"],
+  },
+  "Sales Staff": {
+    view: ["Dashboard, catalog, sales, payments, customers, returns, orders, cancellations, sales reports, and customer reports"],
+    operate: ["POS sales and payment collection, customer records, return requests and refund processing, and order fulfillment"],
+  },
 };
 
 export default function StaffPage({ permissions }: Props) {
   const canManage = permissions.includes("*");
 
   const [staff, setStaff] = useState<StaffRecord[]>([]);
+  const [locations, setLocations] = useState<StaffLocation[]>([]);
+  const [locationsError, setLocationsError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -97,7 +89,23 @@ export default function StaffPage({ permissions }: Props) {
   const [formName, setFormName] = useState("");
   const [formEmail, setFormEmail] = useState("");
   const [formRole, setFormRole] = useState<StaffRole>("Sales Staff");
+  const [formTitle, setFormTitle] = useState("Sales Staff");
+  const [formLocationId, setFormLocationId] = useState("");
+  const [formStartDate, setFormStartDate] = useState("");
+  const [editTitle, setEditTitle] = useState("Sales Staff");
+  const [editLocationId, setEditLocationId] = useState("");
+  const [editStartDate, setEditStartDate] = useState("");
   const [saving, setSaving] = useState(false);
+  const formLocationUnavailable = formRole !== "Admin" && (
+    locationsError !== "" || !locations.some((location) =>
+      POSITIONS.find((position) => position.title === formTitle)?.locationType === location.location_type
+    )
+  );
+  const editLocationUnavailable = selectedRole !== "Admin" && (
+    locationsError !== "" || !locations.some((location) =>
+      POSITIONS.find((position) => position.title === editTitle)?.locationType === location.location_type
+    )
+  );
 
   const getHeaders = useCallback(async () => {
     const {
@@ -122,12 +130,16 @@ export default function StaffPage({ permissions }: Props) {
   }, []);
 
   const loadStaff = useCallback(async () => {
+    await Promise.resolve();
     setLoading(true);
     setError("");
 
     try {
       const headers = await getHeaders();
-      const response = await fetch(`${API_URL}/staff/`, { headers });
+      const [response, locationResponse] = await Promise.all([
+        fetch(`${API_URL}/staff/`, { headers }),
+        fetch(`${API_URL}/inventory/locations`, { headers }),
+      ]);
 
       if (!response.ok) {
         const result = await response.json().catch(() => null);
@@ -138,6 +150,14 @@ export default function StaffPage({ permissions }: Props) {
 
       const result = await response.json();
       setStaff(Array.isArray(result) ? result : []);
+      if (locationResponse.ok) {
+        const locationRows = await locationResponse.json();
+        setLocations(Array.isArray(locationRows) ? locationRows.filter((row: StaffLocation) => row.is_active) : []);
+        setLocationsError("");
+      } else {
+        setLocations([]);
+        setLocationsError("Workplace options could not be loaded. Refresh before inviting or editing staff assignments.");
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to load staff records."
@@ -148,7 +168,8 @@ export default function StaffPage({ permissions }: Props) {
   }, [getHeaders]);
 
   useEffect(() => {
-    loadStaff();
+    const task = window.setTimeout(() => void loadStaff(), 0);
+    return () => window.clearTimeout(task);
   }, [loadStaff]);
 
   const filteredStaff = useMemo(() => {
@@ -171,12 +192,15 @@ export default function StaffPage({ permissions }: Props) {
 
   const activeCount = staff.filter((person) => person.is_active).length;
   const inactiveCount = staff.length - activeCount;
-  const adminCount = staff.filter(
-    (person) => person.role === "Admin" && person.is_active
-  ).length;
-
+  const eligibleAdminCount = staff.filter((person) => person.role === "Admin" && person.is_active && person.provisioning_status === "active" && person.access_status === "active").length;
+  const isLastEligibleAdmin = (person: StaffRecord) => person.role === "Admin" && person.is_active && person.provisioning_status === "active" && person.access_status === "active" && eligibleAdminCount <= 1;
   async function submitCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const allowedLocations = locations.filter((location) => POSITIONS.find((position) => position.title === formTitle)?.locationType === location.location_type);
+    if (formRole !== "Admin" && !formLocationId && allowedLocations.length === 0) {
+      setError("No active workplace of the required type is configured. Ask a ProGear Admin to set up an active Store or Warehouse first.");
+      return;
+    }
     setSaving(true);
     setError("");
     setSuccess("");
@@ -190,6 +214,9 @@ export default function StaffPage({ permissions }: Props) {
           full_name: formName.trim(),
           email: formEmail.trim().toLowerCase(),
           role: formRole,
+          job_title: formTitle,
+          location_id: formLocationId ? Number(formLocationId) : null,
+          employment_start_date: formStartDate || null,
         }),
       });
 
@@ -203,6 +230,9 @@ export default function StaffPage({ permissions }: Props) {
       setFormName("");
       setFormEmail("");
       setFormRole("Sales Staff");
+      setFormTitle("Sales Staff");
+      setFormLocationId("");
+      setFormStartDate("");
       setSuccess(
         "Staff invitation sent. The employee must accept the invitation before signing in."
       );
@@ -220,6 +250,11 @@ export default function StaffPage({ permissions }: Props) {
   async function submitEdit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editingStaff) return;
+    const allowedLocations = locations.filter((location) => POSITIONS.find((position) => position.title === editTitle)?.locationType === location.location_type);
+    if (selectedRole !== "Admin" && !editLocationId && allowedLocations.length === 0) {
+      setError("No active workplace of the required type is configured. Ask a ProGear Admin to set up an active Store or Warehouse first.");
+      return;
+    }
 
     setSaving(true);
     setError("");
@@ -235,6 +270,9 @@ export default function StaffPage({ permissions }: Props) {
           body: JSON.stringify({
             full_name: selectedName.trim(),
             role: selectedRole,
+            job_title: editTitle,
+            location_id: editLocationId ? Number(editLocationId) : null,
+            employment_start_date: editStartDate || null,
           }),
         }
       );
@@ -258,11 +296,15 @@ export default function StaffPage({ permissions }: Props) {
   }
 
   async function toggleStatus(person: StaffRecord) {
-    const action = person.is_active ? "deactivate" : "reactivate";
+    if (!person.is_active) {
+      setError("Former employee records are preserved for transaction history. Rehiring is not supported by the current employment history model.");
+      return;
+    }
+    const action = "end employment for";
 
     if (
       !window.confirm(
-        `Are you sure you want to ${action} ${person.full_name}'s account?`
+        `Are you sure you want to ${action} ${person.full_name}? This also revokes staff access.`
       )
     ) {
       return;
@@ -293,9 +335,7 @@ export default function StaffPage({ permissions }: Props) {
       }
 
       setSuccess(
-        `${person.full_name}'s account has been ${
-          person.is_active ? "deactivated" : "reactivated"
-        }.`
+        `${person.full_name}'s employment has ended and their staff access has been revoked.`
       );
 
       await loadStaff();
@@ -306,10 +346,70 @@ export default function StaffPage({ permissions }: Props) {
     }
   }
 
+  async function updateAccess(person: StaffRecord) {
+    const nextStatus = person.access_status === "active" ? "suspended" : "active";
+    const action = nextStatus === "suspended" ? "suspend access for" : "restore access for";
+    if (!window.confirm(`Are you sure you want to ${action} ${person.full_name}?`)) return;
+
+    setError("");
+    setSuccess("");
+    try {
+      const headers = await getHeaders();
+      const response = await fetch(`${API_URL}/staff/${person.id}/access`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ access_status: nextStatus }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.detail || "Unable to update staff access.");
+      setSuccess(`System access ${nextStatus === "suspended" ? "suspended" : "restored"} for ${person.full_name}.`);
+      await loadStaff();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update staff access.");
+    }
+  }
+
+  async function invitationAction(person: StaffRecord, action: "resend" | "cancel") {
+    if (action === "cancel" && !window.confirm(`Cancel ${person.full_name}'s pending invitation?`)) return;
+    setError("");
+    setSuccess("");
+    try {
+      const headers = await getHeaders();
+      const response = await fetch(`${API_URL}/staff/${person.id}/${action}-invitation`, {
+        method: "POST",
+        headers,
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.detail || `Unable to ${action} invitation.`);
+      setSuccess(result?.message || `Invitation ${action === "resend" ? "resend requested" : "cancelled"}.`);
+      await loadStaff();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Unable to ${action} invitation.`);
+    }
+  }
+
+  async function requestRecovery(person: StaffRecord) {
+    if (!window.confirm(`Send a password recovery link to ${person.full_name}'s registered work email?`)) return;
+    setError("");
+    setSuccess("");
+    try {
+      const headers = await getHeaders();
+      const response = await fetch(`${API_URL}/staff/${person.id}/password-recovery`, { method: "POST", headers });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.detail || "Unable to request password recovery.");
+      setSuccess(result?.message || "Password recovery request submitted.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to request password recovery.");
+    }
+  }
+
   function openEdit(person: StaffRecord) {
     setEditingStaff(person);
     setSelectedName(person.full_name);
     setSelectedRole(person.role);
+    setEditTitle(person.job_title || POSITIONS.find((position) => position.role === person.role)?.title || "Sales Staff");
+    setEditLocationId(person.role === "Admin" ? "" : person.location_id ? String(person.location_id) : "");
+    setEditStartDate(person.employment_start_date || "");
   }
 
   return (
@@ -335,7 +435,7 @@ export default function StaffPage({ permissions }: Props) {
               setSuccess("");
               setShowCreate(true);
             }}
-            className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+            className="rounded-lg bg-[#176b50] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#104c3b]"
           >
             + Invite staff
           </button>
@@ -389,7 +489,7 @@ export default function StaffPage({ permissions }: Props) {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search name or email..."
-            className="rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+            className="rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#176b50]"
           />
 
           <select
@@ -431,13 +531,13 @@ export default function StaffPage({ permissions }: Props) {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="w-full min-w-[1000px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                 <tr>
                   <th className="px-4 py-3">Staff member</th>
                   <th className="px-4 py-3">Role</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Date added</th>
+                  <th className="px-4 py-3">Employment dates</th>
                   {canManage && (
                     <th className="px-4 py-3 text-right">Actions</th>
                   )}
@@ -458,6 +558,7 @@ export default function StaffPage({ permissions }: Props) {
                       <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700">
                         {person.role}
                       </span>
+                      <div className="mt-1 text-xs text-gray-500">{person.job_title || "Position not set"}{person.location_id ? ` · ${locations.find((location) => location.id === person.location_id)?.name || "Assigned location"}` : " · Organization-wide"}</div>
                     </td>
                     <td className="px-4 py-4">
                       <span
@@ -467,19 +568,24 @@ export default function StaffPage({ permissions }: Props) {
                             : "bg-gray-100 text-gray-600"
                         }`}
                       >
-                        {person.is_active ? "Active" : "Inactive"}
+                        {person.is_active ? "Employed" : "Former employee"}
                       </span>
+                      <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+                        <span className={`rounded-full px-2 py-1 ${person.provisioning_status === "active" ? "bg-blue-50 text-blue-700" : person.provisioning_status === "invited" ? "bg-amber-50 text-amber-700" : "bg-gray-100 text-gray-600"}`}>
+                          {person.provisioning_status === "invited" ? "Invitation pending" : person.provisioning_status === "active" ? "Onboarded" : "Invitation cancelled"}
+                        </span>
+                        <span className={`rounded-full px-2 py-1 ${person.access_status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
+                          {person.access_status === "active" ? "Access enabled" : "Access suspended"}
+                        </span>
+                      </div>
                     </td>
                     <td className="px-4 py-4 text-gray-600">
-                      {person.created_at
-                        ? new Date(person.created_at).toLocaleDateString(
-                            "en-PH"
-                          )
-                        : "—"}
+                      <div>Start: {person.employment_start_date ? new Date(`${person.employment_start_date}T00:00:00`).toLocaleDateString("en-PH") : "Not recorded"}</div>
+                      <div className="mt-1 text-xs text-slate-500">End: {person.employment_end_date ? new Date(`${person.employment_end_date}T00:00:00`).toLocaleDateString("en-PH") : person.is_active ? "Current" : "Not recorded"}</div>
                     </td>
                     {canManage && (
                       <td className="px-4 py-4 text-right">
-                        <div className="flex justify-end gap-2">
+                        <div className="flex flex-wrap justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => openEdit(person)}
@@ -487,17 +593,32 @@ export default function StaffPage({ permissions }: Props) {
                           >
                             Edit
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => toggleStatus(person)}
-                            className={`rounded-md px-3 py-1.5 text-xs font-medium ${
-                              person.is_active
-                                ? "border border-red-200 text-red-700 hover:bg-red-50"
-                                : "border border-green-200 text-green-700 hover:bg-green-50"
-                            }`}
-                          >
-                            {person.is_active ? "Deactivate" : "Activate"}
-                          </button>
+                          {person.is_active ? (
+                            <button
+                              type="button"
+                              disabled={isLastEligibleAdmin(person)}
+                              title={isLastEligibleAdmin(person) ? "The last eligible ProGear Admin cannot have employment ended." : undefined}
+                              onClick={() => toggleStatus(person)}
+                              className="rounded-md border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            >End employment</button>
+                          ) : (
+                            <span className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600" title="Employment has ended. Historical records are retained and account access cannot be restored from this row.">Former employee · access unavailable</span>
+                          )}
+                          {person.is_active && <details className="relative text-left">
+                            <summary className="list-none rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">More actions <span aria-hidden="true">⌄</span></summary>
+                            <div className="absolute right-0 z-20 mt-2 flex min-w-48 flex-col gap-1 rounded-xl border border-slate-200 bg-white p-2 text-left shadow-xl">
+                              {person.provisioning_status === "invited" ? <>
+                                <button type="button" onClick={() => invitationAction(person, "resend")} className="rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50">Resend invitation</button>
+                                <button type="button" onClick={() => invitationAction(person, "cancel")} className="rounded-lg px-3 py-2 text-left text-xs font-medium text-red-700 hover:bg-red-50">Cancel invitation</button>
+                              </> : <>
+                                <button type="button" disabled={person.provisioning_status !== "active" || (person.access_status === "active" && isLastEligibleAdmin(person))} title={person.provisioning_status !== "active" ? "Complete staff onboarding before changing account access." : isLastEligibleAdmin(person) ? "The last eligible ProGear Admin cannot be suspended." : undefined} onClick={() => updateAccess(person)} className={`rounded-lg px-3 py-2 text-left text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${person.access_status === "active" ? "text-amber-800 hover:bg-amber-50" : "text-emerald-800 hover:bg-emerald-50"}`}>
+                                  {person.access_status === "active" ? "Suspend access" : "Restore access"}
+                                </button>
+                                <button type="button" disabled={person.provisioning_status !== "active"} title={person.provisioning_status !== "active" ? "Complete staff onboarding before sending a recovery link." : undefined} onClick={() => requestRecovery(person)} className="rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Request password recovery</button>
+                              </>}
+                            </div>
+                          </details>}
+                          {isLastEligibleAdmin(person) && <p className="mt-2 max-w-52 text-left text-[11px] leading-4 text-amber-800">This is the last active ProGear Admin. Keep their employment and access active.</p>}
                         </div>
                       </td>
                     )}
@@ -528,22 +649,18 @@ export default function StaffPage({ permissions }: Props) {
               <div className="flex items-center justify-between gap-2">
                 <h4 className="font-semibold text-gray-900">{role}</h4>
                 {role === "Admin" && (
-                  <span className="rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
-                    Full access
+                  <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-800">
+                    ProGear-wide
                   </span>
                 )}
               </div>
-              <ul className="mt-3 space-y-2">
-                {ROLE_ACCESS[role].map((item) => (
-                  <li
-                    key={item}
-                    className="flex items-start gap-2 text-sm text-gray-600"
-                  >
-                    <span className="mt-0.5 text-green-600">✓</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
+              {role === "Admin" && <p className="mt-2 text-xs leading-5 text-slate-500">This grants authority within ProGear only. It does not grant OmniSpace platform administration or access to other organizations.</p>}
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                {([['View / review', ROLE_ACCESS[role].view], ['Operational actions', ROLE_ACCESS[role].operate]] as const).map(([heading, items]) => <div key={heading} className="rounded-lg bg-slate-50 p-3">
+                  <h5 className="text-xs font-bold uppercase tracking-wide text-slate-600">{heading}</h5>
+                  <ul className="mt-2 space-y-2">{items.map((item) => <li key={item} className="flex items-start gap-2 text-sm leading-5 text-gray-700"><span aria-hidden="true" className="mt-0.5 text-emerald-700">✓</span><span>{item}</span></li>)}</ul>
+                </div>)}
+              </div>
             </div>
           ))}
         </div>
@@ -582,17 +699,41 @@ export default function StaffPage({ permissions }: Props) {
             <Field label="Staff role">
               <select
                 value={formRole}
-                onChange={(event) =>
-                  setFormRole(event.target.value as StaffRole)
-                }
+                onChange={(event) => {
+                  const role = event.target.value as StaffRole;
+                  setFormRole(role);
+                  const nextPosition = POSITIONS.find((position) => position.role === role)!;
+                  setFormTitle(nextPosition.title);
+                  setFormLocationId("");
+                }}
                 className={inputClass}
               >
                 {ROLES.map((role) => (
-                  <option key={role} value={role}>
+                  <option key={role} value={role} disabled={!!editingStaff && isLastEligibleAdmin(editingStaff) && role !== "Admin"}>
                     {role}
                   </option>
                 ))}
               </select>
+            </Field>
+            {editingStaff && isLastEligibleAdmin(editingStaff) && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">This is the last eligible ProGear Admin. The backend prevents removing or suspending the final active Admin.</p>}
+
+            <Field label="Job position">
+              <select value={formTitle} onChange={(event) => setFormTitle(event.target.value)} className={inputClass}>
+                {POSITIONS.filter((position) => position.role === formRole).map((position) => <option key={position.title} value={position.title}>{position.title}</option>)}
+              </select>
+            </Field>
+
+            <Field label="Workplace assignment">
+              <select required={formRole !== "Admin"} disabled={locationsError !== "" || (formRole !== "Admin" && !locations.some((location) => POSITIONS.find((position) => position.title === formTitle)?.locationType === location.location_type))} value={formLocationId} onChange={(event) => setFormLocationId(event.target.value)} className={`${inputClass} disabled:cursor-not-allowed disabled:bg-slate-100`}>
+                {formRole === "Admin" && <option value="">Organization-wide</option>}
+                {locations.filter((location) => POSITIONS.find((position) => position.title === formTitle)?.locationType === location.location_type).map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+                {formRole !== "Admin" && !locationsError && !locations.some((location) => POSITIONS.find((position) => position.title === formTitle)?.locationType === location.location_type) && <option value="">No active {POSITIONS.find((position) => position.title === formTitle)?.locationType || "workplace"} configured</option>}
+              </select>
+            </Field>
+            {formRole !== "Admin" && <p className={`-mt-3 text-xs leading-5 ${locationsError ? "text-red-700" : "text-amber-800"}`}>{locationsError || (locations.some((location) => POSITIONS.find((position) => position.title === formTitle)?.locationType === location.location_type) ? "Assign this employee to an active workplace matching their position." : `No active ${POSITIONS.find((position) => position.title === formTitle)?.locationType || "workplace"} is configured. Set one up before inviting this role.`)}</p>}
+
+            <Field label="Employment start date">
+              <input type="date" value={formStartDate} onChange={(event) => setFormStartDate(event.target.value)} className={inputClass} />
             </Field>
 
             <p className="text-xs text-gray-500">
@@ -602,6 +743,7 @@ export default function StaffPage({ permissions }: Props) {
 
             <ModalActions
               saving={saving}
+              blockedReason={formLocationUnavailable ? locationsError || `Add an active ${POSITIONS.find((position) => position.title === formTitle)?.locationType || "workplace"} before inviting this role.` : undefined}
               submitLabel="Send invitation"
               onCancel={() => setShowCreate(false)}
             />
@@ -635,9 +777,13 @@ export default function StaffPage({ permissions }: Props) {
             <Field label="Staff role">
               <select
                 value={selectedRole}
-                onChange={(event) =>
-                  setSelectedRole(event.target.value as StaffRole)
-                }
+                onChange={(event) => {
+                  const role = event.target.value as StaffRole;
+                  setSelectedRole(role);
+                  const nextPosition = POSITIONS.find((position) => position.role === role)!;
+                  setEditTitle(nextPosition.title);
+                  setEditLocationId("");
+                }}
                 className={inputClass}
               >
                 {ROLES.map((role) => (
@@ -648,8 +794,29 @@ export default function StaffPage({ permissions }: Props) {
               </select>
             </Field>
 
+            <Field label="Job position">
+              <select value={editTitle} onChange={(event) => setEditTitle(event.target.value)} className={inputClass}>
+                {POSITIONS.filter((position) => position.role === selectedRole).map((position) => <option key={position.title} value={position.title}>{position.title}</option>)}
+              </select>
+            </Field>
+
+            <Field label="Workplace assignment">
+              <select required={selectedRole !== "Admin"} disabled={locationsError !== "" || (selectedRole !== "Admin" && !locations.some((location) => POSITIONS.find((position) => position.title === editTitle)?.locationType === location.location_type))} value={editLocationId} onChange={(event) => setEditLocationId(event.target.value)} className={`${inputClass} disabled:cursor-not-allowed disabled:bg-slate-100`}>
+                {selectedRole === "Admin" && <option value="">Organization-wide</option>}
+                {locations.filter((location) => POSITIONS.find((position) => position.title === editTitle)?.locationType === location.location_type).map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+                {selectedRole !== "Admin" && !locationsError && !locations.some((location) => POSITIONS.find((position) => position.title === editTitle)?.locationType === location.location_type) && <option value="">No active {POSITIONS.find((position) => position.title === editTitle)?.locationType || "workplace"} configured</option>}
+              </select>
+            </Field>
+            {selectedRole !== "Admin" && <p className={`-mt-3 text-xs leading-5 ${locationsError ? "text-red-700" : "text-amber-800"}`}>{locationsError || (locations.some((location) => POSITIONS.find((position) => position.title === editTitle)?.locationType === location.location_type) ? "The workplace must match the selected job position." : `No active ${POSITIONS.find((position) => position.title === editTitle)?.locationType || "workplace"} is configured. Set one up before assigning this role.`)}</p>}
+
+            <Field label="Employment start date">
+              <input type="date" value={editStartDate} onChange={(event) => setEditStartDate(event.target.value)} className={inputClass} />
+            </Field>
+
+
             <ModalActions
               saving={saving}
+              blockedReason={editLocationUnavailable ? locationsError || `Add an active ${POSITIONS.find((position) => position.title === editTitle)?.locationType || "workplace"} before assigning this role.` : undefined}
               submitLabel="Save changes"
               onCancel={() => setEditingStaff(null)}
             />
@@ -661,7 +828,7 @@ export default function StaffPage({ permissions }: Props) {
 }
 
 const inputClass =
-  "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500";
+  "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-[#176b50]";
 
 function Metric({ title, value }: { title: string; value: number }) {
   return (
@@ -699,38 +866,20 @@ function Modal({
   children: React.ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="staff-modal-title"
-        className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl"
-      >
-        <div className="mb-5 flex items-center justify-between gap-3">
-          <h3 id="staff-modal-title" className="text-lg font-semibold">
-            {title}
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close dialog"
-            className="rounded-md px-2 py-1 text-gray-500 hover:bg-gray-100"
-          >
-            ✕
-          </button>
-        </div>
+    <ManagerDialog title={title} onClose={onClose} widthClass="max-w-lg">
         {children}
-      </section>
-    </div>
+    </ManagerDialog>
   );
 }
 
 function ModalActions({
   saving,
+  blockedReason,
   submitLabel,
   onCancel,
 }: {
   saving: boolean;
+  blockedReason?: string;
   submitLabel: string;
   onCancel: () => void;
 }) {
@@ -746,8 +895,9 @@ function ModalActions({
       </button>
       <button
         type="submit"
-        disabled={saving}
-        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+        disabled={saving || !!blockedReason}
+        title={blockedReason}
+        className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104c3b] disabled:cursor-not-allowed disabled:opacity-50"
       >
         {saving ? "Saving..." : submitLabel}
       </button>

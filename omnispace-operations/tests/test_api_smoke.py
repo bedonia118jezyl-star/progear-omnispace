@@ -2,6 +2,7 @@
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from backend.main import app
@@ -86,6 +87,13 @@ def test_sales_staff_cannot_access_inventory_permission(client, monkeypatch):
 import backend.routers.orders as orders
 
 
+def _reject_customer_identity(_auth_user):
+    raise HTTPException(
+        status_code=403,
+        detail="Only customer accounts can access this feature.",
+    )
+
+
 def test_customer_cannot_access_staff_order_queue(client, monkeypatch):
     app.dependency_overrides[get_current_user] = (
         lambda: SimpleNamespace(id="test-customer")
@@ -113,19 +121,15 @@ def test_staff_cannot_access_customer_order_history(client, monkeypatch):
     )
     monkeypatch.setattr(
         orders,
-        "identify_user",
-        lambda auth_user: {
-            "account_type": "staff",
-            "role": "Admin",
-            "staff_id": 3,
-        },
+        "identify_customer",
+        _reject_customer_identity,
     )
 
     try:
         response = client.get("/orders/")
         assert response.status_code == 403
         assert response.json()["detail"] == (
-            "Only customer accounts can view customer orders."
+            "Only customer accounts can access this feature."
         )
     finally:
         app.dependency_overrides.clear()
@@ -143,7 +147,7 @@ def test_customer_checkout_calls_order_service(client, monkeypatch):
 
     monkeypatch.setattr(
         checkout_router,
-        "identify_user",
+        "identify_customer",
         lambda auth_user: {
             "account_type": "customer",
             "customer_id": 7,
@@ -199,12 +203,8 @@ def test_staff_cannot_place_online_checkout(client, monkeypatch):
 
     monkeypatch.setattr(
         checkout_router,
-        "identify_user",
-        lambda auth_user: {
-            "account_type": "staff",
-            "staff_id": 3,
-            "role": "Admin",
-        },
+        "identify_customer",
+        _reject_customer_identity,
     )
 
     try:
@@ -221,7 +221,7 @@ def test_staff_cannot_place_online_checkout(client, monkeypatch):
 
         assert response.status_code == 403
         assert response.json()["detail"] == (
-            "Only customer accounts can place online orders."
+            "Only customer accounts can access this feature."
         )
 
     finally:

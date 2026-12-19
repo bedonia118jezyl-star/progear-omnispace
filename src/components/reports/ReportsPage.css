@@ -1,4 +1,61 @@
 
+
+.reports-section-nav {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 8px;
+  border: 1px solid var(--border, #e5e5e5);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface, #fff) 94%, transparent);
+  scrollbar-width: thin;
+}
+
+.reports-section-nav[hidden] {
+  display: none;
+}
+
+.reports-section-nav a {
+  flex: 0 0 auto;
+  padding: 9px 13px;
+  border-radius: 8px;
+  color: #244b37;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.reports-section-nav a:hover,
+.reports-section-nav a:focus-visible {
+  color: #173c2a;
+  background: #edf4ee;
+  outline: 2px solid #6b8f71;
+  outline-offset: 1px;
+}
+
+.reports-page [id^="reports-"] {
+  scroll-margin-top: 88px;
+}
+
+.reports-section-heading {
+  padding-bottom: 4px;
+}
+
+.reports-section-heading h2 {
+  margin: 0 0 5px;
+  color: #243c2e;
+  font-size: 20px;
+}
+
+.reports-section-heading p {
+  margin: 0;
+  color: var(--muted, #666);
+  line-height: 1.5;
+}
+
 .reports-page {
   display: flex;
   flex-direction: column;
@@ -153,7 +210,7 @@
 .reports-share-fill {
   height: 100%;
   border-radius: inherit;
-  background: var(--accent, #2563eb);
+  background: var(--accent, #315f43);
 }
 
 .reports-share span {
@@ -205,7 +262,7 @@
 }
 
 .reports-trend-sales {
-  background: #2563eb;
+  background: #315f43;
 }
 
 .reports-trend-refunds {

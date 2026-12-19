@@ -8,7 +8,7 @@ from backend.services.order_fulfillment_service import update_order_fulfillment
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from backend.auth import get_current_user
-from backend.user_service import identify_user
+from backend.user_service import identify_customer
 from backend.supabase_client import admin_supabase
 from backend.permissions import require_permission
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -33,7 +33,7 @@ def get_customer_orders(
     page_size: int = Query(default=20, ge=1, le=100),
     auth_user=Depends(get_current_user)
 ):
-    current_user = identify_user(auth_user)
+    current_user = identify_customer(auth_user)
 
     if current_user["account_type"] != "customer":
         raise HTTPException(
@@ -196,7 +196,7 @@ def get_customer_order_details(
     sale_id: int,
     auth_user=Depends(get_current_user)
 ):
-    current_user = identify_user(auth_user)
+    current_user = identify_customer(auth_user)
 
     if current_user["account_type"] != "customer":
         raise HTTPException(

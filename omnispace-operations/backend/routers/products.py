@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from backend.permissions import require_permission
 from backend.schemas.product import ProductCreate, ProductUpdate
+from backend.schemas.product_lifecycle import ProductStatusUpdate
 from backend.schemas.product_import import ProductBulkImport
 
 from backend.services.product_service import (
@@ -9,7 +10,12 @@ from backend.services.product_service import (
     get_active_product,
     create_product,
     update_product,
-    bulk_create_products
+    bulk_create_products,
+)
+from backend.services.product_lifecycle_service import (
+    list_managed_products,
+    get_managed_product,
+    set_product_active,
 )
 
 router = APIRouter(
@@ -60,6 +66,42 @@ def import_products(
     current_user=Depends(require_permission("products.create"))
 ):
     return bulk_create_products(import_data)
+
+
+@router.get("/management")
+def list_products_for_management(
+    offset: int = Query(default=0, ge=0),
+    page_size: int = Query(default=100, ge=1, le=100),
+    status_filter: str = Query(default="active", alias="status", pattern="^(all|active|inactive)$"),
+    search: str | None = None,
+    department_id: int | None = Query(default=None, gt=0),
+    brand_id: int | None = Query(default=None, gt=0),
+    audience: str | None = None,
+    current_user=Depends(require_permission("products.update")),
+):
+    if status_filter != "active" and current_user.get("role") not in {"Admin", "Manager"}:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin or Manager access is required to view inactive products.")
+    return list_managed_products(offset, page_size, status_filter, search, department_id, brand_id, audience)
+
+
+@router.get("/management/{product_id}")
+def retrieve_product_for_management(
+    product_id: int,
+    current_user=Depends(require_permission("products.update")),
+):
+    product = get_managed_product(product_id)
+    if not product.get("is_active") and current_user.get("role") not in {"Admin", "Manager"}:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin or Manager access is required to view inactive products.")
+    return product
+
+
+@router.patch("/{product_id}/status")
+def change_product_status(
+    product_id: int,
+    status_data: ProductStatusUpdate,
+    current_user=Depends(require_permission("products.lifecycle")),
+):
+    return set_product_active(product_id, status_data.is_active, current_user["staff_id"])
 
 @router.get("/{product_id}")
 def retrieve_product(product_id: int):

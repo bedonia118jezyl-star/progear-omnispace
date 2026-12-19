@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { supabase } from "../../lib/supabase";
+import ManagerDialog from "../ui/ManagerDialog";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 const NO_PERMISSIONS: string[] = [];
@@ -70,6 +71,7 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
     const [notes, setNotes] = useState("");
 
     const loadInventory = useCallback(async () => {
+            await Promise.resolve();
             try {
                 setLoading(true);
                 setError("");
@@ -141,7 +143,10 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
             }
         }, [permissions]);
 
-    useEffect(() => { void loadInventory(); }, [loadInventory]);
+    useEffect(() => {
+        const task = window.setTimeout(() => void loadInventory(), 0);
+        return () => window.clearTimeout(task);
+    }, [loadInventory]);
 
     const variants = useMemo(() => {
         return [...catalogVariants].sort((a, b) => a.name.localeCompare(b.name) || a.sku.localeCompare(b.sku));
@@ -231,7 +236,7 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {(permissions.includes("*") || permissions.includes("inventory.adjust")) && <button type="button" onClick={() => { setAction("adjust"); setVariantId(""); setLocationId(""); }} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Adjust stock</button>}
+                {(permissions.includes("*") || permissions.includes("inventory.adjust")) && <button type="button" onClick={() => { setAction("adjust"); setVariantId(""); setLocationId(""); }} className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104c3b]">Adjust stock</button>}
                 {(permissions.includes("*") || permissions.includes("inventory.transfer")) && <button type="button" onClick={() => { setAction("transfer"); setVariantId(""); setSourceLocationId(""); setDestinationLocationId(""); }} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Transfer stock</button>}
                 <button type="button" onClick={() => void loadInventory()} disabled={loading} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50">Refresh</button>
               </div>
@@ -244,9 +249,9 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
             )}
             {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
 
-            {action && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
-              <form onSubmit={submitStockAction} className="w-full max-w-xl space-y-4 rounded-2xl bg-white p-6 shadow-xl">
-                <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Inventory control</p><h2 className="mt-1 text-xl font-bold">{action === "adjust" ? "Adjust stock" : "Transfer stock"}</h2><p className="mt-1 text-sm text-slate-500">This action updates the stock ledger and records a movement.</p></div><button type="button" onClick={() => setAction(null)} aria-label="Close" className="rounded-lg border px-3 py-1 text-xl">×</button></div>
+            {action && <ManagerDialog title={action === "adjust" ? "Adjust stock" : "Transfer stock"} onClose={() => setAction(null)} widthClass="max-w-xl">
+              <form onSubmit={submitStockAction} className="space-y-4">
+                <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Inventory control</p><p className="mt-1 text-sm text-slate-500">This action updates the stock ledger and records a movement.</p>{!locations.length && <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">No active inventory locations are configured. Add an approved location before recording stock movements.</p>}{locations.length > 0 && !variants.length && <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">No active product variants are available. Add catalog variants before recording stock movements.</p>}</div>
                 <label className="block space-y-1 text-sm font-medium">Product variant<select required value={variantId} onChange={e => setVariantId(e.target.value)} className="w-full rounded-lg border px-3 py-2"><option value="">Choose SKU</option>{variants.map(variant => <option key={variant.id} value={variant.id}>{variant.sku} · {variant.name}</option>)}</select></label>
                 {variantId && stockedLocationIds.size === 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">No inventory record exists for this SKU yet. Receive it through a purchase order before adjusting or transferring stock.</p>}
                 {action === "adjust" ? <>
@@ -259,9 +264,9 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
                   <label className="block space-y-1 text-sm font-medium">Quantity<input required type="number" min="1" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} className="w-full rounded-lg border px-3 py-2"/></label>
                 </>}
                 <label className="block space-y-1 text-sm font-medium">Notes <span className="font-normal text-slate-500">(optional)</span><textarea value={notes} onChange={e => setNotes(e.target.value)} maxLength={500} rows={3} className="w-full rounded-lg border px-3 py-2"/></label>
-                <div className="flex justify-end gap-2"><button type="button" onClick={() => setAction(null)} className="rounded-lg border px-4 py-2 text-sm font-semibold">Cancel</button><button type="submit" disabled={busy || !variantId || (action === "adjust" ? !locationId || !quantity || Number(quantity) === 0 || (movementType === "Damage" && Number(quantity) >= 0) : !sourceLocationId || !destinationLocationId || !quantity || Number(quantity) <= 0 || sourceLocationId === destinationLocationId)} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : action === "adjust" ? "Save adjustment" : "Record transfer"}</button></div>
+                <div className="flex justify-end gap-2"><button type="button" onClick={() => setAction(null)} className="rounded-lg border px-4 py-2 text-sm font-semibold">Cancel</button><button type="submit" disabled={busy || !variantId || (action === "adjust" ? !locationId || !quantity || Number(quantity) === 0 || (movementType === "Damage" && Number(quantity) >= 0) : !sourceLocationId || !destinationLocationId || !quantity || Number(quantity) <= 0 || sourceLocationId === destinationLocationId)} className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104c3b] disabled:opacity-50">{busy ? "Saving…" : action === "adjust" ? "Save adjustment" : "Record transfer"}</button></div>
               </form>
-            </div>}
+            </ManagerDialog>}
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                 {[
@@ -295,6 +300,10 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
 
                 {loading ? (
                     <p className="text-sm text-gray-500">Checking stock levels...</p>
+                ) : stock.length === 0 ? (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+                        <strong>No inventory records yet.</strong> Receive sellable product variants into an active location before this panel can assess stock health.
+                    </div>
                 ) : lowStockItems.length === 0 ? (
                     <div className="rounded-lg bg-green-50 p-4 text-sm text-green-700">
                         All stock levels are healthy. No alerts at this time.

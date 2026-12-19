@@ -16,6 +16,7 @@ ROLE_PERMISSIONS = {
         "products.create",
         "products.update",
         "products.archive",
+        "products.lifecycle",
         # Inventory
         "inventory.view",
         "inventory.receive",
@@ -162,6 +163,19 @@ ROLE_PERMISSIONS = {
 }
 
 
+def _require_privileged_assurance(auth_user, user):
+    """Require an Auth-verified AAL2 token for privileged staff roles."""
+    if (
+        user.get("account_type") == "staff"
+        and user.get("role") in {"Admin", "Manager"}
+        and getattr(auth_user, "token_assurance_level", None) != "aal2"
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Additional verification required. Complete staff MFA to continue.",
+        )
+
+
 def require_permission(permission: str):
 
     def permission_checker(auth_user=Depends(get_current_user)):
@@ -171,6 +185,8 @@ def require_permission(permission: str):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN, detail="Staff access required."
             )
+
+        _require_privileged_assurance(auth_user, user)
 
         role = user["role"]
         allowed_permissions = ROLE_PERMISSIONS.get(role, set())
@@ -197,7 +213,11 @@ def require_roles(*allowed_roles):
                 status_code=status.HTTP_403_FORBIDDEN, detail="Staff access required."
             )
 
-        if user["role"] not in allowed_roles:
+        _require_privileged_assurance(auth_user, user)
+
+        # Admin is the organization-wide wildcard role. This is still scoped
+        # to ProGear staff by identify_user and never grants platform access.
+        if user["role"] != "Admin" and user["role"] not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You do not have permission to perform this action.",

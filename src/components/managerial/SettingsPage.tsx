@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "../../lib/supabase";
+import ManagerDialog from "@/components/ui/ManagerDialog";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -63,7 +64,7 @@ async function readResponse<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     throw new Error(
-      payload?.detail || `The settings request failed (${response.status}).`,
+      payload?.detail ? `${payload.detail} (HTTP ${response.status})` : `The settings request failed (HTTP ${response.status}).`,
     );
   }
   return payload as T;
@@ -76,10 +77,15 @@ export default function SettingsPage({ canUpdate = false }: { canUpdate?: boolea
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [success, setSuccess] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const loadSettings = useCallback(async (isRefresh = false) => {
+    await Promise.resolve();
+    setLoadFailed(false);
     if (!API_URL) {
+      setLoadFailed(true);
       setError("Backend API URL is not configured.");
       setLoading(false);
       setRefreshing(false);
@@ -104,6 +110,7 @@ export default function SettingsPage({ canUpdate = false }: { canUpdate?: boolea
         taxRatePercent: configuration.tax_rate == null ? "" : String(Number(configuration.tax_rate) * 100),
       } : emptyDraft);
     } catch (loadError) {
+      setLoadFailed(true);
       setError(
         loadError instanceof Error
           ? loadError.message
@@ -116,10 +123,11 @@ export default function SettingsPage({ canUpdate = false }: { canUpdate?: boolea
   }, []);
 
   useEffect(() => {
-    void loadSettings();
+    const task = window.setTimeout(() => void loadSettings(), 0);
+    return () => window.clearTimeout(task);
   }, [loadSettings]);
 
-  async function saveSettings(event: FormEvent<HTMLFormElement>) {
+  function requestSettingsSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canUpdate || !API_URL) return;
 
@@ -138,6 +146,14 @@ export default function SettingsPage({ canUpdate = false }: { canUpdate?: boolea
       return;
     }
 
+    setConfirmOpen(true);
+  }
+
+  async function saveSettings() {
+    if (!canUpdate || !API_URL) return;
+    const deliveryFee = Number(draft.deliveryFee);
+    const taxRatePercent = Number(draft.taxRatePercent);
+    setConfirmOpen(false);
     setSaving(true);
     setError("");
     setSuccess("");
@@ -202,13 +218,21 @@ export default function SettingsPage({ canUpdate = false }: { canUpdate?: boolea
         </button>
       </div>
 
-      {error && <div className="settings-state settings-error" role="alert"><strong>Settings request failed</strong><p>{error}</p></div>}
+      {error && !loadFailed && <div className="settings-state settings-error" role="alert"><strong>Settings request failed</strong><p>{error}</p></div>}
       {success && <div className="settings-state settings-success" role="status">{success}</div>}
       {loading ? (
         <div className="settings-state" role="status" aria-live="polite">Loading business settings...</div>
+      ) : loadFailed ? (
+        <div className="settings-state settings-error" role="alert">
+          <strong>Configuration status is unknown</strong>
+          <p>{error} No configuration changes are available until the request succeeds.</p>
+          <button type="button" className="settings-refresh" onClick={() => void loadSettings(true)} disabled={refreshing || saving}>
+            {refreshing ? "Retrying..." : "Retry request"}
+          </button>
+        </div>
       ) : (
         <>
-          <div className="settings-summary">
+          <div className={`settings-summary ${settings ? "" : "settings-summary-warning"}`}>
             <span className="settings-status-dot" />
             <div>
               <strong>{settings ? "Active configuration" : "Configuration needed"}</strong>
@@ -236,7 +260,7 @@ export default function SettingsPage({ canUpdate = false }: { canUpdate?: boolea
           </div>
 
           {canUpdate ? (
-            <form className="settings-form" onSubmit={saveSettings}>
+            <form className="settings-form" onSubmit={requestSettingsSave}>
               <div className="settings-form-heading">
                 <div><h3>Checkout configuration</h3><p>Updates apply to new checkouts. Existing sales keep their recorded amounts.</p></div>
               </div>
@@ -247,9 +271,9 @@ export default function SettingsPage({ canUpdate = false }: { canUpdate?: boolea
                   <small>Currency is fixed to PHP by the database.</small>
                 </label>
                 <label>
-                  Online delivery fee (PHP)
+                  Online delivery fee (₱)
                   <input type="number" min="0" step="0.01" required value={draft.deliveryFee} onChange={(event) => { setDraft((current) => ({ ...current, deliveryFee: event.target.value })); setError(""); setSuccess(""); }} />
-                  <small>Enter 0.00 if ProGear does not charge a delivery fee.</small>
+                  <small>Enter ₱0.00 if ProGear does not charge a delivery fee.</small>
                 </label>
                 <label>
                   Tax rate (%)
@@ -258,9 +282,9 @@ export default function SettingsPage({ canUpdate = false }: { canUpdate?: boolea
                 </label>
               </div>
               <div className="settings-form-actions">
-                <span>Tax is recorded separately from product prices.</span>
-                <button type="submit" className="settings-save" disabled={saving || refreshing}>
-                  {saving ? "Saving..." : settings ? "Save settings" : "Create settings"}
+                <span>Tax is added to the taxable checkout amount. Existing sales keep their recorded totals.</span>
+                <button type="submit" className="settings-save" disabled={saving || refreshing || loading}>
+                  Save Configuration
                 </button>
               </div>
             </form>
@@ -272,6 +296,15 @@ export default function SettingsPage({ canUpdate = false }: { canUpdate?: boolea
           )}
         </>
       )}
+      {confirmOpen && <ManagerDialog title="Confirm checkout configuration" onClose={() => setConfirmOpen(false)} widthClass="max-w-lg">
+        <p className="text-sm leading-6 text-slate-600">These values will be used for new checkouts. Existing sales keep the tax, fees, and totals already recorded.</p>
+        <dl className="mt-5 grid gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
+          <div><dt className="text-xs font-medium text-slate-500">Online delivery fee</dt><dd className="mt-1 font-semibold text-slate-900">{formatMoney(draft.deliveryFee, "PHP")}</dd></div>
+          <div><dt className="text-xs font-medium text-slate-500">Tax rate</dt><dd className="mt-1 font-semibold text-slate-900">{draft.taxRatePercent === "" ? "Not configured" : `${Number(draft.taxRatePercent).toLocaleString("en-PH", { maximumFractionDigits: 2 })}%`}</dd></div>
+        </dl>
+        <p className="mt-4 text-xs leading-5 text-slate-500">Tax is calculated separately and added to the taxable checkout amount. Online checkout includes configured delivery fees in that amount.</p>
+        <div className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" onClick={() => setConfirmOpen(false)} disabled={saving} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-50">Review values</button><button type="button" onClick={() => void saveSettings()} disabled={saving} className="rounded-lg bg-[#176b50] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#104c3b] disabled:opacity-50">{saving ? "Saving…" : "Confirm and save"}</button></div>
+      </ManagerDialog>}
     </section>
   );
 }

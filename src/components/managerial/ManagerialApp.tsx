@@ -13,12 +13,13 @@ import CustomersPage from "../customers/CustomersPage";
 import StaffPage from "../staff/StaffPage";
 import ReportsPage from "../reports/ReportsPage";
 import SettingsPage from "./SettingsPage";
+import ReviewsPage from "../reviews/ReviewsPage";
 
 type IconName =
   | "dashboard" | "products" | "inventory" | "purchasing" | "sales"
   | "orders" | "fulfillment" | "payments" | "returns" | "customers"
   | "staff" | "reports" | "settings" | "search" | "bell" | "chevron"
-  | "menu" | "close" | "arrow" | "plus" | "alert" | "calendar";
+  | "menu" | "close" | "arrow" | "plus" | "alert" | "calendar" | "reviews";
 
 const iconPaths: Record<IconName, ReactNode> = {
   dashboard: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="13" width="7" height="8" rx="1.5" /></>,
@@ -43,6 +44,7 @@ const iconPaths: Record<IconName, ReactNode> = {
   plus: <><path d="M12 5v14M5 12h14" /></>,
   alert: <><path d="M12 3 2.8 20h18.4L12 3Z" /><path d="M12 9v4M12 17h.01" /></>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
+  reviews: <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z" />,
 };
 
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
@@ -65,6 +67,7 @@ const navigation: { heading: string; items: { label: string; icon: IconName }[] 
       { label: "Online Orders & Fulfillment", icon: "orders" },
       { label: "Payments & Refunds", icon: "payments" },
       { label: "Returns & Cancellations", icon: "returns" },
+      { label: "Reviews & Moderation", icon: "reviews" },
     ]
   },
   {
@@ -89,6 +92,7 @@ const navigationPermissions: Record<string, string[]> = {
     "returns.view",
     "orders.cancellations.view",
   ],
+  "Reviews & Moderation": ["reviews.view"],
   "Customers": ["customers.view"],
   "Staff & Permissions": ["staff.view"],
   "Reports & Analytics": [
@@ -121,6 +125,7 @@ const pageDescriptions: Record<string, string> = {
   "Online Orders": "Manage incoming online orders and their fulfillment process.",
   "Payments & Refunds": "Review payment collection, payment status, and refunds.",
   "Returns & Cancellations": "Process customer return and cancellation requests.",
+  "Reviews & Moderation": "Review and moderate customer product feedback.",
   "Customers": "Manage customer profiles, contact information, and purchase history.",
   "Staff & Permissions": "Manage staff accounts, roles, and access permissions.",
   "Reports & Analytics": "Review sales, inventory, purchasing, and business performance.",
@@ -146,7 +151,7 @@ function Sidebar({
           <button className="mobile-close" onClick={onClose} aria-label="Close menu"><Icon name="close" /></button>
         </div>
         <div className="workspace-label"><span className="workspace-dot" /><span>MANAGEMENT WORKSPACE</span></div>
-        <nav className="nav-groups" aria-label="Main navigation">
+        <nav id="managerial-navigation" className="nav-groups" aria-label="Main navigation">
           {navigation
             .map((group) => ({
               ...group,
@@ -164,6 +169,7 @@ function Sidebar({
                 {group.items.map((item) => (
                   <button key={item.label}
                     className={`nav-item ${active === item.label ? "nav-active" : ""}`}
+                    aria-current={active === item.label ? "page" : undefined}
                     onClick={() => { onNavigate(item.label); onClose(); }}>
                     <Icon name={item.icon} />
                     <span>{item.label}</span>
@@ -220,9 +226,23 @@ type DashboardProduct = {
 
 type DailySalesReport = {
   transaction_count?: number;
-  gross_sales?: number;
-  successful_refunds?: number;
+  sales_by_day?: {
+    date: string;
+    merchandise_sales_before_returns: number;
+    successful_refunds: number;
+  }[];
 };
+
+function manilaDateKey(date: Date) {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
 
 type DashboardData = {
   products: number;
@@ -243,12 +263,14 @@ function MetricCard({
   helper,
   value,
   loading,
+  statusLabel,
 }: {
   label: string;
   icon: IconName;
   helper: string;
   value: string;
   loading: boolean;
+  statusLabel: string;
 }) {
   return (
     <article className="metric-card">
@@ -260,7 +282,7 @@ function MetricCard({
       <div className="metric-helper">{helper}</div>
       <div className="metric-status">
         <span className="status-dot" />
-        {loading ? "Loading data..." : "Database data"}
+        {loading ? "Loading data..." : statusLabel}
       </div>
     </article>
   );
@@ -284,6 +306,7 @@ function Dashboard({ onNavigate, permissions }: {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [refreshCount, setRefreshCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -312,19 +335,13 @@ function Dashboard({ onNavigate, permissions }: {
           Authorization: `Bearer ${session.access_token}`,
         };
 
-        const today = new Date();
-        const dateKey = (date: Date) => {
-          const year = date.getFullYear();
-          const month = String(date.getMonth() + 1).padStart(2, "0");
-          const day = String(date.getDate()).padStart(2, "0");
-          return `${year}-${month}-${day}`;
-        };
-        const days = Array.from({ length: 7 }, (_, index) => {
-          const date = new Date(today);
-          date.setHours(0, 0, 0, 0);
-          date.setDate(date.getDate() - (6 - index));
-          return date;
-        });
+        const todayKey = manilaDateKey(new Date());
+        const [year, month, day] = todayKey.split("-").map(Number);
+        const reportDates = Array.from({ length: 7 }, (_, index) =>
+          new Date(Date.UTC(year, month - 1, day - (6 - index)))
+            .toISOString()
+            .slice(0, 10)
+        );
 
         const productPages: DashboardProduct[][] = [];
         for (let offset = 0; ; offset += 100) {
@@ -346,13 +363,14 @@ function Dashboard({ onNavigate, permissions }: {
         const stockAccess = permissions.includes("*") || permissions.includes("inventory.view");
         const salesReportAccess = hasPermission(permissions, ["reports.sales.view"]);
         const paymentPermission = hasPermission(permissions, ["payments.collect"]);
-        const [stockResponse, paymentsResponse, reportResponses] = await Promise.all([
+        const reportParams = new URLSearchParams({
+          start_date: reportDates[0],
+          end_date: reportDates[reportDates.length - 1],
+        });
+        const [stockResponse, paymentsResponse, reportResponse] = await Promise.all([
           stockAccess ? fetch(`${apiUrl}/inventory/stock`, { headers }) : Promise.resolve(null),
           paymentPermission ? fetch(`${apiUrl}/payments/staff/transactions?limit=100`, { headers }) : Promise.resolve(null),
-          salesReportAccess ? Promise.all(days.map((date) => {
-            const key = dateKey(date);
-            return fetch(`${apiUrl}/reports/sales?start_date=${key}&end_date=${key}`, { headers });
-          })) : Promise.resolve([]),
+          salesReportAccess ? fetch(`${apiUrl}/reports/sales?${reportParams}`, { headers, cache: "no-store" }) : Promise.resolve(null),
         ]);
 
         if (stockResponse && !stockResponse.ok) {
@@ -380,21 +398,24 @@ function Dashboard({ onNavigate, permissions }: {
         }
         const outOfStock = Array.from(availableByVariant.values()).filter((available) => available <= 0).length;
 
-        const dailySales = await Promise.all(reportResponses.map(async (response, index) => {
-          if (!response.ok) {
-            if (response.status === 401 || response.status === 403) return null;
-            throw new Error(`Sales report request failed (${response.status}).`);
+        let dailySales: { date: string; amount: number; refunds: number }[] = [];
+        let salesAccess = false;
+        let transactionCount = 0;
+        if (reportResponse?.ok) {
+          const report: DailySalesReport = await reportResponse.json();
+          if (!Array.isArray(report.sales_by_day)) {
+            throw new Error("Sales report did not include its daily trend data.");
           }
-          const report: DailySalesReport = await response.json();
-          return {
-            date: dateKey(days[index]),
-            amount: Number(report.gross_sales ?? 0),
-            refunds: Number(report.successful_refunds ?? 0),
-            count: Number(report.transaction_count ?? 0),
-          };
-        }));
-        const salesAccess = salesReportAccess && dailySales.length === days.length && dailySales.every((day) => day !== null);
-        const availableDays = dailySales.filter((day): day is NonNullable<typeof day> => day !== null);
+          dailySales = report.sales_by_day.map((row) => ({
+            date: row.date,
+            amount: Number(row.merchandise_sales_before_returns ?? 0),
+            refunds: Number(row.successful_refunds ?? 0),
+          }));
+          salesAccess = true;
+          transactionCount = Number(report.transaction_count ?? 0);
+        } else if (reportResponse && reportResponse.status !== 401 && reportResponse.status !== 403) {
+          throw new Error(`Sales report request failed (${reportResponse.status}).`);
+        }
 
         let sales: DashboardSale[] = [];
         let paymentAccess = false;
@@ -414,10 +435,10 @@ function Dashboard({ onNavigate, permissions }: {
             sales,
             salesAccess,
             paymentAccess,
-            grossSales: availableDays.reduce((total, day) => total + day.amount, 0),
-            successfulRefunds: availableDays.reduce((total, day) => total + day.refunds, 0),
-            transactionCount: availableDays.reduce((total, day) => total + day.count, 0),
-            dailySales: availableDays.map(({ date, amount }) => ({ date, amount })),
+            grossSales: dailySales.reduce((total, row) => total + row.amount, 0),
+            successfulRefunds: dailySales.reduce((total, row) => total + row.refunds, 0),
+            transactionCount,
+            dailySales: dailySales.map(({ date, amount }) => ({ date, amount })),
           });
         }
       } catch (err) {
@@ -438,11 +459,11 @@ function Dashboard({ onNavigate, permissions }: {
     return () => {
       cancelled = true;
     };
-  }, [permissions]);
+  }, [permissions, refreshCount]);
 
   const weeklySales = data.dailySales.map((day) => ({
     ...day,
-    label: new Date(`${day.date}T00:00:00`).toLocaleDateString("en-PH", { weekday: "short" }),
+    label: new Date(`${day.date}T12:00:00+08:00`).toLocaleDateString("en-PH", { weekday: "short", timeZone: "Asia/Manila" }),
   }));
   const totalSales = data.grossSales;
 
@@ -463,9 +484,14 @@ function Dashboard({ onNavigate, permissions }: {
             Overview of recorded ProGear operations.
           </p>
         </div>
-        <div className="date-chip">
-          <Icon name="calendar" size={16} />
-          <span>Last 7 days</span>
+        <div className="dashboard-header-actions">
+          <div className="date-chip">
+            <Icon name="calendar" size={16} />
+            <span>Last 7 days</span>
+          </div>
+          <button className="dashboard-refresh" type="button" onClick={() => setRefreshCount((value) => value + 1)} disabled={loading}>
+            {loading ? "Refreshing…" : "Refresh"}
+          </button>
         </div>
       </div>
 
@@ -477,9 +503,9 @@ function Dashboard({ onNavigate, permissions }: {
 
       <div className="metrics-grid">
         <MetricCard
-          label="GROSS SALES"
+          label="MERCHANDISE SALES"
           icon="sales"
-          helper="Paid orders by order date; before refunds"
+          helper="Paid orders less discounts; before returns"
           value={
             data.salesAccess
               ? `₱${totalSales.toLocaleString("en-PH", {
@@ -489,6 +515,7 @@ function Dashboard({ onNavigate, permissions }: {
               : "Restricted"
           }
           loading={loading}
+          statusLabel={error ? "Data unavailable" : data.salesAccess ? "Backend report" : "Restricted by role"}
         />
         <MetricCard
           label="SALES TRANSACTIONS"
@@ -500,20 +527,23 @@ function Dashboard({ onNavigate, permissions }: {
               : "Restricted"
           }
           loading={loading}
+          statusLabel={error ? "Data unavailable" : data.salesAccess ? "Backend report" : "Restricted by role"}
         />
         <MetricCard
           label="ACTIVE PRODUCTS"
           icon="products"
           helper="Products in the active catalog"
-          value={data.products.toLocaleString("en-PH")}
+          value={error ? "Unavailable" : data.products.toLocaleString("en-PH")}
           loading={loading}
+          statusLabel={error ? "Request failed" : "Active catalog"}
         />
         <MetricCard
           label="OUT-OF-STOCK VARIANTS"
           icon="inventory"
           helper="Variants with no available stock"
-          value={data.outOfStock.toLocaleString("en-PH")}
+          value={error ? "Unavailable" : data.stockAccess ? data.outOfStock.toLocaleString("en-PH") : "Restricted"}
           loading={loading}
+          statusLabel={error ? "Request failed" : data.stockAccess ? "Current stock" : "Restricted by role"}
         />
       </div>
 
@@ -521,18 +551,28 @@ function Dashboard({ onNavigate, permissions }: {
         <section className="panel sales-panel">
           <div className="panel-heading">
             <div>
-              <h3>Sales performance</h3>
-              <p>Gross sales recorded by order date over the last 7 days</p>
+              <h3>Merchandise sales trend</h3>
+              <p>Paid merchandise after discounts, before returns</p>
             </div>
             <span className="panel-tag">
-              {data.salesAccess ? "LIVE DATA" : "RESTRICTED"}
+              {error ? "UNAVAILABLE" : data.salesAccess ? "LIVE DATA" : "RESTRICTED"}
             </span>
           </div>
 
-          {!data.salesAccess ? (
+          {error ? (
+            <div className="chart-empty" role="status">
+              <strong>Sales data is unavailable</strong>
+              <p>Refresh the dashboard after the reporting service is available.</p>
+            </div>
+          ) : !data.salesAccess ? (
             <div className="chart-empty">
               <strong>Sales data is restricted</strong>
               <p>Your account does not have permission to view sales reports.</p>
+            </div>
+          ) : totalSales <= 0 ? (
+            <div className="chart-empty" role="status">
+              <strong>No recorded sales in this period</strong>
+              <p>Sales activity will appear here after completed transactions are recorded.</p>
             </div>
           ) : (
             <div className="chart-empty">
@@ -569,7 +609,7 @@ function Dashboard({ onNavigate, permissions }: {
                           4,
                           (day.amount / maxDailySales) * 130
                         )}px`,
-                        background: "var(--primary, #2563eb)",
+                        background: "#285d46",
                         borderRadius: "6px 6px 0 0",
                       }}
                     />
@@ -607,14 +647,18 @@ function Dashboard({ onNavigate, permissions }: {
             <strong>
               {loading
                 ? "Loading inventory..."
-                : data.stockAccess
-                  ? `${data.outOfStock.toLocaleString("en-PH")} out-of-stock variants`
-                  : "Inventory data is restricted"}
+                : error
+                  ? "Inventory data is unavailable"
+                  : data.stockAccess
+                    ? `${data.outOfStock.toLocaleString("en-PH")} out-of-stock variants`
+                    : "Inventory data is restricted"}
             </strong>
             <p>
-              {data.stockAccess
-                ? "Based on on-hand stock minus reserved stock."
-                : "Your account does not have permission to view stock levels."}
+              {error
+                ? "Refresh the dashboard after the inventory service is available."
+                : data.stockAccess
+                  ? "Based on on-hand stock minus reserved stock."
+                  : "Your account does not have permission to view stock levels."}
             </p>
           </div>
         </section>
@@ -746,6 +790,29 @@ export default function ManagerialApp({
   const [searchOpen, setSearchOpen] = useState(false);
   const [workspaceSearch, setWorkspaceSearch] = useState("");
 
+  useEffect(() => {
+    function handleWorkspaceKeys(event: KeyboardEvent) {
+      const target = event.target;
+      const isTyping = target instanceof HTMLElement
+        && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+
+      if (event.key === "Escape") {
+        setSidebarOpen(false);
+        setSearchOpen(false);
+        setWorkspaceSearch("");
+        return;
+      }
+
+      if (!isTyping && (event.key === "/" || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k"))) {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    }
+
+    window.addEventListener("keydown", handleWorkspaceKeys);
+    return () => window.removeEventListener("keydown", handleWorkspaceKeys);
+  }, []);
+
   function navigateToPage(page: string) {
     const requiredPermissions = navigationPermissions[page] || [];
 
@@ -777,7 +844,7 @@ export default function ManagerialApp({
       <div className="main-area">
         <header className="topbar">
           <div className="topbar-left">
-            <button className="mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Open navigation"><Icon name="menu" /></button>
+            <button className="mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Open navigation" aria-expanded={sidebarOpen} aria-controls="managerial-navigation"><Icon name="menu" /></button>
             <div className="breadcrumb"><span>ProGear PH</span><b>/</b><strong>{activePage}</strong></div>
           </div>
           <div className="topbar-actions">
@@ -799,24 +866,25 @@ export default function ManagerialApp({
                   }}
                   placeholder="Find a workspace section..."
                   aria-label="Find a workspace section"
+                  aria-controls="workspace-search-results"
                 />
-                {workspaceSearch.trim() && <div className="workspace-search-results" role="listbox" aria-label="Matching sections">
+                {workspaceSearch.trim() && <div id="workspace-search-results" className="workspace-search-results" role="listbox" aria-label="Matching sections">
                   {navigation.flatMap((section) => section.items)
                     .filter((item) => item.label.toLowerCase().includes(workspaceSearch.trim().toLowerCase())
                       && hasPermission(staffUser.permissions, navigationPermissions[item.label] || []))
-                    .map((item) => <button key={item.label} type="button" role="option" onClick={() => navigateToPage(item.label)}><Icon name={item.icon} size={16} />{item.label}</button>)}
+                    .map((item) => <button key={item.label} type="button" role="option" aria-selected={activePage === item.label} onClick={() => navigateToPage(item.label)}><Icon name={item.icon} size={16} />{item.label}</button>)}
                   {!navigation.flatMap((section) => section.items).some((item) => item.label.toLowerCase().includes(workspaceSearch.trim().toLowerCase()) && hasPermission(staffUser.permissions, navigationPermissions[item.label] || [])) && <p>No accessible sections match.</p>}
                 </div>}
               </div>
             )}
-            <button className="top-icon" onClick={() => setSearchOpen(!searchOpen)} aria-label="Toggle search"><Icon name="search" /></button>
+            <button className="top-icon" onClick={() => setSearchOpen(!searchOpen)} aria-label="Search workspace" aria-expanded={searchOpen} title="Search modules (/ or Ctrl+K)"><Icon name="search" /></button>
             <div className="topbar-divider" />
             <div className="account-chip">
-              <div className="account-avatar">PG</div>
+              <div className="account-avatar" aria-label={`${staffUser.role} account`} title={`${staffUser.name} · ${staffUser.role}`}>{staffUser.name.trim().slice(0, 1).toUpperCase() || "P"}</div>
 
               <div className="account-text">
-                <strong>Management</strong>
-                <span>ProGear workspace</span>
+                <strong>{staffUser.name}</strong>
+                <span>{staffUser.role} · ProGear workspace</span>
               </div>
 
               <button
@@ -842,6 +910,10 @@ export default function ManagerialApp({
                 staffUser.permissions,
                 ["products.update"]
               )}
+              canManageLifecycle={hasPermission(
+                staffUser.permissions,
+                ["products.lifecycle"]
+              )}
             />
           ) : activePage === "Inventory" ? (
             <InventoryPage permissions={staffUser.permissions} />
@@ -857,6 +929,8 @@ export default function ManagerialApp({
             <OnlineOrdersPage permissions={staffUser.permissions} />
           ) : activePage === "Customers" ? (
             <CustomersPage permissions={staffUser.permissions} />
+          ) : activePage === "Reviews & Moderation" ? (
+            <ReviewsPage permissions={staffUser.permissions} />
           ) : activePage === "Staff & Permissions" ? (
             <StaffPage permissions={staffUser.permissions} />
           ) : activePage === "Reports & Analytics" ? (

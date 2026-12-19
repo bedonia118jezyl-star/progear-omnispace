@@ -1,8 +1,8 @@
 """Static contract tests for ProGear backend -> Supabase RPC payloads.
 
 These tests inspect service source without connecting to Supabase. They verify
-that each expected RPC is called with the same named argument keys as the
-live database signatures captured during the H08 audit.
+that each expected RPC is called with the named argument keys in the verified
+database signatures or separately reviewed optional migration proposals.
 """
 from __future__ import annotations
 
@@ -49,6 +49,7 @@ EXPECTED_RPC_ARGS = {
     "update_order_fulfillment": {"p_fulfillment_id", "p_action", "p_performed_by", "p_tracking_number", "p_notes"},
     "update_product": {"p_product_id", "p_product_fields", "p_audiences", "p_activity_ids", "p_variants"},
     "update_purchase": {"p_purchase_id", "p_supplier_id", "p_purchase_date", "p_notes", "p_items", "p_staff_id"},
+    "set_product_active": {"p_product_id", "p_is_active", "p_actor_staff_id"},
 }
 
 

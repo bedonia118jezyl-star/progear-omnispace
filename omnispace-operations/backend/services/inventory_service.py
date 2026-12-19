@@ -5,13 +5,15 @@ from postgrest.exceptions import APIError
 
 from backend.supabase_client import admin_supabase
 from backend.schemas.inventory import StockAdjustment, StockTransfer
+from backend.staff_scope import inventory_location_scope, require_inventory_location
 
 
 logger = logging.getLogger(__name__)
 
 
-def get_inventory_stock(location_id=None, variant_id=None):
+def get_inventory_stock(location_id=None, variant_id=None, current_user=None):
     try:
+        location_id = inventory_location_scope(current_user or {}, location_id)
         query = (
             admin_supabase.table("inventory_stock")
             .select(
@@ -31,6 +33,8 @@ def get_inventory_stock(location_id=None, variant_id=None):
 
         return response.data
 
+    except HTTPException:
+        raise
     except Exception:
         logger.exception("Inventory retrieval failed")
         raise HTTPException(
@@ -39,15 +43,16 @@ def get_inventory_stock(location_id=None, variant_id=None):
         )
 
 
-def adjust_stock(adjustment: StockAdjustment, staff_id: int):
+def adjust_stock(adjustment: StockAdjustment, current_user: dict):
     try:
+        require_inventory_location(current_user, adjustment.location_id)
         response = admin_supabase.rpc(
             "adjust_inventory_stock",
             {
                 "p_variant_id": adjustment.variant_id,
                 "p_location_id": adjustment.location_id,
                 "p_quantity_change": adjustment.quantity_change,
-                "p_staff_id": staff_id,
+                "p_staff_id": current_user["staff_id"],
                 "p_movement_type": adjustment.movement_type,
                 "p_notes": adjustment.notes,
             }
@@ -55,6 +60,8 @@ def adjust_stock(adjustment: StockAdjustment, staff_id: int):
 
         return response.data
 
+    except HTTPException:
+        raise
     except APIError:
         logger.exception("Inventory adjustment failed")
         raise HTTPException(
@@ -70,8 +77,11 @@ def adjust_stock(adjustment: StockAdjustment, staff_id: int):
         )
 
 
-def transfer_stock(transfer: StockTransfer, staff_id: int):
+def transfer_stock(transfer: StockTransfer, current_user: dict):
     try:
+        # Inventory Staff may transfer stock out of their assigned location;
+        # Admin and Manager retain organization-wide transfer authority.
+        require_inventory_location(current_user, transfer.source_location_id)
         response = admin_supabase.rpc(
             "transfer_inventory_stock",
             {
@@ -79,13 +89,15 @@ def transfer_stock(transfer: StockTransfer, staff_id: int):
                 "p_source_location_id": transfer.source_location_id,
                 "p_destination_location_id": transfer.destination_location_id,
                 "p_quantity": transfer.quantity,
-                "p_staff_id": staff_id,
+                "p_staff_id": current_user["staff_id"],
                 "p_notes": transfer.notes,
             }
         ).execute()
 
         return response.data
 
+    except HTTPException:
+        raise
     except APIError:
         logger.exception("Inventory transfer failed")
         raise HTTPException(
@@ -93,6 +105,8 @@ def transfer_stock(transfer: StockTransfer, staff_id: int):
             detail="Inventory transfer failed. Check stock and location values."
         )
 
+    except HTTPException:
+        raise
     except Exception:
         logger.exception("Inventory transfer failed")
         raise HTTPException(
@@ -105,9 +119,11 @@ def get_inventory_movements(
     location_id=None,
     variant_id=None,
     movement_type=None,
-    limit=100
+    limit=100,
+    current_user=None,
 ):
     try:
+        location_id = inventory_location_scope(current_user or {}, location_id)
         query = (
             admin_supabase.table("inventory_movements")
             .select(
@@ -134,6 +150,8 @@ def get_inventory_movements(
 
         return response.data
 
+    except HTTPException:
+        raise
     except Exception:
         logger.exception("Inventory movement retrieval failed")
         raise HTTPException(

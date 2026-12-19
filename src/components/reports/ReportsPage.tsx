@@ -413,6 +413,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
     const [returnsError, setReturnsError] = useState("");
 
     const loadReport = useCallback(async () => {
+        await Promise.resolve();
         if (!canSales) return;
         if (!API_URL) {
             setError("Backend API URL is not configured.");
@@ -488,6 +489,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
 
 
     const loadInventoryReport = useCallback(async () => {
+        await Promise.resolve();
         if (!canInventory) return;
         if (!API_URL || !startDate || !endDate || startDate > endDate) {
             setInventoryError("Please check the reporting dates and API configuration.");
@@ -548,6 +550,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
     }, [startDate, endDate, canInventory]);
 
     const loadPurchasingReport = useCallback(async () => {
+        await Promise.resolve();
         if (!canPurchasing) return;
         if (!API_URL || !startDate || !endDate || startDate > endDate) {
             setPurchasingError(
@@ -611,6 +614,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
 
 
     const loadCustomerReport = useCallback(async () => {
+        await Promise.resolve();
         if (!canCustomers) return;
         if (!API_URL || !startDate || !endDate || startDate > endDate) {
             setCustomerError(
@@ -673,6 +677,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
     }, [startDate, endDate, canCustomers]);
 
     const loadProductReport = useCallback(async () => {
+        await Promise.resolve();
         if (!canSales) return;
         if (!API_URL || !startDate || !endDate || startDate > endDate) {
             setProductError("Please check the reporting dates and API configuration.");
@@ -700,6 +705,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
     }, [startDate, endDate, canSales]);
 
     const loadReturnsReport = useCallback(async () => {
+        await Promise.resolve();
         if (!canSales) return;
         if (!API_URL || !startDate || !endDate || startDate > endDate) {
             setReturnsError("Please check the reporting dates and API configuration.");
@@ -740,27 +746,33 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
 
 
     useEffect(() => {
-        if (canSales) loadReport();
+        const task = window.setTimeout(() => { if (canSales) void loadReport(); }, 0);
+        return () => window.clearTimeout(task);
     }, [canSales, loadReport]);
 
     useEffect(() => {
-        if (canInventory) loadInventoryReport();
+        const task = window.setTimeout(() => { if (canInventory) void loadInventoryReport(); }, 0);
+        return () => window.clearTimeout(task);
     }, [canInventory, loadInventoryReport]);
 
     useEffect(() => {
-        if (canPurchasing) loadPurchasingReport();
+        const task = window.setTimeout(() => { if (canPurchasing) void loadPurchasingReport(); }, 0);
+        return () => window.clearTimeout(task);
     }, [canPurchasing, loadPurchasingReport]);
 
     useEffect(() => {
-        if (canCustomers) loadCustomerReport();
+        const task = window.setTimeout(() => { if (canCustomers) void loadCustomerReport(); }, 0);
+        return () => window.clearTimeout(task);
     }, [canCustomers, loadCustomerReport]);
 
     useEffect(() => {
-        if (canSales) loadProductReport();
+        const task = window.setTimeout(() => { if (canSales) void loadProductReport(); }, 0);
+        return () => window.clearTimeout(task);
     }, [canSales, loadProductReport]);
 
     useEffect(() => {
-        if (canSales) loadReturnsReport();
+        const task = window.setTimeout(() => { if (canSales) void loadReturnsReport(); }, 0);
+        return () => window.clearTimeout(task);
     }, [canSales, loadReturnsReport]);
 
     function exportCSV() {
@@ -956,6 +968,13 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
                 </button>
             </div>
 
+            <nav className="reports-section-nav" aria-label="Report sections" hidden={!canAnyReports}>
+                {canSales && <><a href="#reports-sales">Sales</a><a href="#reports-products">Product performance</a><a href="#reports-returns">Returns</a></>}
+                {canInventory && <a href="#reports-inventory">Inventory</a>}
+                {canPurchasing && <a href="#reports-purchasing">Purchasing</a>}
+                {canCustomers && <a href="#reports-customers">Customers</a>}
+            </nav>
+
             <section className="panel reports-filter-panel" hidden={!canAnyReports}>
                 <div className="reports-filter-heading">
                     <div>
@@ -997,7 +1016,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
             </section>
 
             {canSales && error && (
-                <div className="reports-error" role="alert">
+                <div id="reports-sales" className="reports-error" role="alert">
                     <strong>Unable to load report</strong>
                     <p>{error}</p>
                 </div>
@@ -1011,7 +1030,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
 
             {canSales && !loading && report && (
                 <>
-                    <div className="reports-summary-grid">
+                    <div id="reports-sales" className="reports-summary-grid">
                         <article className="reports-metric">
                             <span>Net merchandise sales</span>
                             <strong>{report.net_merchandise_sales == null ? "Not tracked" : formatCurrency(report.net_merchandise_sales)}</strong>
@@ -1118,7 +1137,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
             )}
 
 
-            <section className="reports-section" hidden={!canSales}>
+            <section id="reports-products" className="reports-section" hidden={!canSales}>
                 <div className="reports-section-heading">
                     <div><h2>Product Performance</h2><p>Sales, completed returns, and FIFO cost coverage by product.</p></div>
                 </div>
@@ -1146,7 +1165,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
             </section>
 
 
-            <section className="reports-panel" hidden={!canInventory}>
+            <section id="reports-inventory" className="reports-panel" hidden={!canInventory}>
                 <div className="reports-panel-heading">
                     <div>
                         <h3>Inventory Performance</h3>
@@ -1387,7 +1406,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
                 )}
             </section>
 
-            <section className="reports-section" hidden={!canSales}>
+            <section id="reports-returns" className="reports-section" hidden={!canSales}>
                 <div className="reports-section-heading"><div><h2>Returns & Refunds</h2><p>Return reasons use request date; refunded amounts use successful processing date.</p></div></div>
                 {returnsError && <div className="reports-error" role="alert">{returnsError}</div>}
                 {returnsLoading && <div className="reports-loading">Loading returns and refunds...</div>}
@@ -1423,7 +1442,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
                 </section>
             )}
 
-            <section className="reports-section" hidden={!canPurchasing}>
+            <section id="reports-purchasing" className="reports-section" hidden={!canPurchasing}>
                 <div className="reports-section-heading">
                     <div>
                         <h2>Purchasing Performance</h2>
@@ -1591,7 +1610,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
                 )}
             </section>
 
-            <section className="reports-section" hidden={!canCustomers}>
+            <section id="reports-customers" className="reports-section" hidden={!canCustomers}>
                 <div className="reports-section-heading">
                     <div>
                         <h2>Customer Insights</h2>

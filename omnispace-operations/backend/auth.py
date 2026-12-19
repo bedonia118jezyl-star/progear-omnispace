@@ -1,4 +1,7 @@
 
+import base64
+import json
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
@@ -22,6 +25,21 @@ def get_current_user(
     try:
         response = supabase.auth.get_user(credentials.credentials)
         user = response.user
+        # Supabase Auth has validated the signature. Preserve only the signed
+        # token's issued-at time so our backend can reject pre-suspension JWTs
+        # even after an account has been restored.
+        payload = credentials.credentials.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(payload.encode("ascii")))
+        token_issued_at = claims.get("iat")
+        if isinstance(token_issued_at, int):
+            object.__setattr__(user, "token_issued_at", token_issued_at)
+        # The token's assurance claim is used only after Supabase Auth has
+        # validated this exact access token above. Never accept it from a
+        # request body or an unsigned client field.
+        token_assurance_level = claims.get("aal")
+        if isinstance(token_assurance_level, str):
+            object.__setattr__(user, "token_assurance_level", token_assurance_level)
 
     except Exception:
         raise HTTPException(

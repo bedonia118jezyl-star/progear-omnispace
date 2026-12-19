@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from backend.permissions import require_permission
 from backend.auth import get_current_user
-from backend.user_service import identify_user
+from backend.user_service import identify_customer
 from backend.schemas.customer import (
     CustomerCreate,
     CustomerProfileUpdate,
@@ -27,7 +27,7 @@ router = APIRouter(
 
 @router.get("/me")
 def my_customer_profile(auth_user=Depends(get_current_user)):
-    account = identify_user(auth_user)
+    account = identify_customer(auth_user)
     if account["account_type"] != "customer":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -41,7 +41,7 @@ def edit_my_customer_profile(
     profile: CustomerProfileUpdate,
     auth_user=Depends(get_current_user),
 ):
-    account = identify_user(auth_user)
+    account = identify_customer(auth_user)
     if account["account_type"] != "customer":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

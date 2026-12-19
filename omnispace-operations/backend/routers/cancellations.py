@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from backend.auth import get_current_user
-from backend.user_service import identify_user
+from backend.user_service import identify_customer
 from backend.permissions import require_permission
 
 from backend.services.cancellation_service import (
@@ -53,7 +53,7 @@ def submit_cancellation_request(
     request: CancellationRequest,
     auth_user=Depends(get_current_user),
 ):
-    current_user = identify_user(auth_user)
+    current_user = identify_customer(auth_user)
 
     if current_user["account_type"] != "customer":
         raise HTTPException(
