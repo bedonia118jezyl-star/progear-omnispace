@@ -119,7 +119,8 @@ function productImageObjectPath(publicUrl: string | null | undefined): string | 
     try {
         const url = new URL(publicUrl);
         const marker = `/storage/v1/object/public/${PRODUCT_IMAGE_BUCKET}/`;
-        const index = url.pathname.indexOf(marker);
+        if (url.origin !== new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "").origin) return null;
+        const index = url.pathname.startsWith(marker) ? 0 : -1;
         return index < 0 ? null : decodeURIComponent(url.pathname.slice(index + marker.length));
     } catch {
         return null;
@@ -168,7 +169,7 @@ export default function ProductsPage({
     const [pendingImage, setPendingImage] = useState<File | null>(null);
     const [pendingImagePreview, setPendingImagePreview] = useState("");
     const [imageError, setImageError] = useState("");
-    const [imageRemoving, setImageRemoving] = useState(false);
+    const [originalImage, setOriginalImage] = useState("");
 
     useEffect(() => () => {
         if (pendingImagePreview) URL.revokeObjectURL(pendingImagePreview);
@@ -240,7 +241,7 @@ export default function ProductsPage({
             if (brandId) params.set("brand_id", brandId);
             if (classificationId)
                 params.set("classification_id", classificationId);
-            if (audience) params.set("audience", audience);
+            if (audience && !canUpdate) params.set("audience", audience);
             if (canManageLifecycle) params.set("status", statusFilter);
 
             let managementHeaders: HeadersInit | undefined;
@@ -265,7 +266,7 @@ export default function ProductsPage({
                 result.push(...page);
                 if (page.length < 100) break;
             }
-            setProducts(result);
+            setProducts(canUpdate && audience ? result.filter(p => p.product_audiences?.some(a => a.audience === audience)) : result);
         } catch (err) {
             setError(
                 err instanceof Error ? err.message : "Something went wrong."
@@ -382,7 +383,7 @@ export default function ProductsPage({
         setPendingImage(null);
         setPendingImagePreview("");
         setImageError("");
-        setImageRemoving(false);
+        setOriginalImage("");
         setFormMode("create");
     }
 
@@ -412,13 +413,14 @@ export default function ProductsPage({
         setPendingImage(null);
         setPendingImagePreview("");
         setImageError("");
-        setImageRemoving(false);
+        setOriginalImage(product.image_url || "");
         setFormMode("edit");
     }
 
     async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!formMode) return;
+        if (!formMode || saving || imageError) return;
+        let committedId: number | null = null;
         setSaving(true);
         setFormError("");
         try {
@@ -437,13 +439,16 @@ export default function ProductsPage({
                 price: Number(variant.price),
                 ...(formMode === "create" ? { stock_quantity: 0 } : { is_active: variant.is_active }),
             }));
+            if (new Set(variants.map(v => v.sku.toLowerCase())).size !== variants.length) {
+                throw new Error("Each variant needs a unique SKU.");
+            }
             const body = {
                 department_id: Number(draft.department_id),
                 brand_id: draft.brand_id ? Number(draft.brand_id) : null,
                 name: draft.name.trim(),
                 slug: draft.slug.trim() || draft.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
                 description: draft.description.trim() || null,
-                image_url: draft.image_url.trim() || null,
+                ...(canManageLifecycle && !optimizedPendingImage ? { image_url: draft.image_url.trim() || null } : {}),
                 audiences: draft.audiences,
                 activity_ids: draft.activity_ids,
                 variants,
@@ -454,50 +459,51 @@ export default function ProductsPage({
                 body: JSON.stringify(body),
             });
             const result = await response.json();
-            if (!response.ok) throw new Error(result.detail || "Unable to save product.");
+            if (!response.ok) throw new Error(Array.isArray(result.detail)
+                ? result.detail.map((item: {msg: string}) => item.msg).join(" ")
+                : result.detail || "Unable to save product.");
 
             const savedProductId = formMode === "edit" ? formProductId : Number(result.product_id);
-            const previousImagePath = productImageObjectPath(draft.image_url);
+            committedId = savedProductId;
+            if (!savedProductId) throw new Error("Missing saved product ID.");
+            const previous = productImageObjectPath(originalImage);
+            const storage = supabase.storage.from(PRODUCT_IMAGE_BUCKET);
             if (optimizedPendingImage) {
-                if (!savedProductId) throw new Error("The product saved, but its image could not be attached. Reopen the product and try again.");
-                const objectPath = `${savedProductId}/${crypto.randomUUID()}.webp`;
-                const { error: uploadError } = await supabase.storage
-                    .from(PRODUCT_IMAGE_BUCKET)
-                    .upload(objectPath, optimizedPendingImage, { contentType: "image/webp", cacheControl: "31536000", upsert: false });
-                if (uploadError) {
-                    if (formMode === "create") {
-                        setFormMode(null);
-                        await loadProducts(search);
-                        await openProductDetails(savedProductId);
-                    }
-                    throw new Error(`Product saved, but image upload failed: ${uploadError.message}`);
-                }
-                const publicUrl = supabase.storage.from(PRODUCT_IMAGE_BUCKET).getPublicUrl(objectPath).data.publicUrl;
-                const attachResponse = await fetch(`${API_URL}/products/${savedProductId}`, {
-                    method: "PUT",
-                    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-                    body: JSON.stringify({ image_url: publicUrl }),
+                const path = savedProductId + "/" + crypto.randomUUID() + ".webp";
+                const { error } = await storage.upload(path, optimizedPendingImage, {
+                    contentType: "image/webp", cacheControl: "31536000", upsert: false,
                 });
-                if (!attachResponse.ok) {
-                    await supabase.storage.from(PRODUCT_IMAGE_BUCKET).remove([objectPath]);
-                    if (formMode === "create") {
-                        setFormMode(null);
-                        await loadProducts(search);
-                        await openProductDetails(savedProductId);
-                    }
-                    throw new Error("Product saved, but its image could not be attached. Reopen the product and try again.");
+                if (error) throw new Error("Image upload failed: " + error.message);
+                const image_url = storage.getPublicUrl(path).data.publicUrl;
+                const attached = await fetch(API_URL + "/products/" + savedProductId, {
+                    method: "PUT",
+                    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+                    body: JSON.stringify({ image_url }),
+                });
+                if (!attached.ok) {
+                    await storage.remove([path]);
+                    throw new Error("Image attachment failed. Reopen the product to retry.");
                 }
-                if (previousImagePath && previousImagePath !== objectPath) {
-                    await supabase.storage.from(PRODUCT_IMAGE_BUCKET).remove([previousImagePath]);
-                }
-            } else if (imageRemoving && previousImagePath) {
-                await supabase.storage.from(PRODUCT_IMAGE_BUCKET).remove([previousImagePath]);
+            }
+            // Only clean up files created for this product after a successful change.
+            if (canManageLifecycle && previous && previous.startsWith(savedProductId + "/")
+                && /^\d+\/[a-f0-9-]{36}\.webp$/i.test(previous)
+                && (optimizedPendingImage || previous !== productImageObjectPath(draft.image_url))) {
+                const { error } = await storage.remove([previous]);
+                if (error) throw new Error("Previous image cleanup failed: " + error.message);
             }
             setFormMode(null);
             await loadProducts(search);
-            if (savedProductId) await openProductDetails(savedProductId);
+            await openProductDetails(savedProductId);
         } catch (err) {
-            setFormError(err instanceof Error ? err.message : "Unable to save product.");
+            const message = err instanceof Error ? err.message : "Unable to save product.";
+            if (committedId) {
+                setFormMode(null);
+                setDetailError("Product #" + committedId + " was saved. " + message);
+                await loadProducts(search);
+            } else {
+                setFormError(message);
+            }
         } finally {
             setSaving(false);
         }
@@ -756,7 +762,7 @@ export default function ProductsPage({
                                                             type="button"
                                                             className="product-view-button"
                                                             onClick={() => {
-                                                                console.log("View Details clicked:", product.id);
+                                                                
                                                                 openProductDetails(product.id);
                                                             }}
                                                         >
@@ -796,7 +802,7 @@ export default function ProductsPage({
                     <section className="product-details-modal" role="dialog" aria-modal="true" aria-labelledby="product-form-title">
                         <div className="product-details-header">
                             <div><div className="eyebrow">CATALOG MANAGEMENT</div><h2 id="product-form-title">{formMode === "create" ? "Add product" : "Edit product"}</h2><p className="page-subtitle">New variants start with zero stock. Create a purchase order and receive units into a location to establish their inventory records.</p></div>
-                            <button type="button" className="product-modal-close" aria-label="Close product form" onClick={() => setFormMode(null)}>×</button>
+                            <button type="button" className="product-modal-close" disabled={saving} aria-label="Close product form" onClick={() => setFormMode(null)}>×</button>
                         </div>
                         <form onSubmit={saveProduct} className="space-y-5">
                             {formError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{formError}</div>}
@@ -806,15 +812,15 @@ export default function ProductsPage({
                                 <label className="space-y-1 text-sm font-medium">Slug <span className="font-normal text-slate-500">(generated if left blank)</span><input maxLength={255} value={draft.slug} onChange={e => setDraft({ ...draft, slug: e.target.value })} className="w-full rounded-lg border px-3 py-2"/></label>
                                 <label className="space-y-1 text-sm font-medium">Department<select required value={draft.department_id} onChange={e => setDraft({ ...draft, department_id: e.target.value })} className="w-full rounded-lg border px-3 py-2"><option value="">Select department</option>{departments.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
                                 <label className="space-y-1 text-sm font-medium">Brand<select value={draft.brand_id} onChange={e => setDraft({ ...draft, brand_id: e.target.value })} className="w-full rounded-lg border px-3 py-2"><option value="">No brand</option>{brands.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-                                <label className="space-y-1 text-sm font-medium sm:col-span-2">Image URL <span className="font-normal text-slate-500">(optional)</span><input type="url" value={draft.image_url} onChange={e => setDraft({ ...draft, image_url: e.target.value })} className="w-full rounded-lg border px-3 py-2"/></label>
+                                {canManageLifecycle && <label className="space-y-1 text-sm font-medium sm:col-span-2">Image URL <span className="font-normal text-slate-500">(optional)</span><input type="url" disabled={!!pendingImage} value={draft.image_url} onChange={e => setDraft({ ...draft, image_url: e.target.value })} className="w-full rounded-lg border px-3 py-2"/></label>}
                                 {canManageLifecycle && <div className="space-y-2 sm:col-span-2">
                                     <label className="block space-y-1 text-sm font-medium">Upload product image <span className="font-normal text-slate-500">(optional; JPEG, PNG, or WebP, optimized to WebP up to 1600 px and 2 MB)</span>
-                                        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { const file = event.target.files?.[0] || null; const issue = file && !["image/jpeg", "image/png", "image/webp"].includes(file.type) ? "Choose a JPEG, PNG, or WebP image." : file && file.size > MAX_SOURCE_BYTES ? "The selected image must be 10 MB or smaller before optimization." : ""; setImageError(issue); setImageRemoving(false); setPendingImage(issue ? null : file); setPendingImagePreview(issue || !file ? "" : URL.createObjectURL(file)); }} className="block w-full rounded-lg border px-3 py-2 text-sm"/>
+                                        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { const file = event.target.files?.[0] || null; const issue = file && !["image/jpeg", "image/png", "image/webp"].includes(file.type) ? "Choose a JPEG, PNG, or WebP image." : file && file.size > MAX_SOURCE_BYTES ? "The selected image must be 10 MB or smaller before optimization." : ""; setImageError(issue); event.target.value = ""; setPendingImage(issue ? null : file); setPendingImagePreview(issue || !file ? "" : URL.createObjectURL(file)); }} className="block w-full rounded-lg border px-3 py-2 text-sm"/>
                                     </label>
-                                    {(pendingImagePreview || draft.image_url) && <div className="flex items-center gap-3 rounded-lg border p-3">
+                                    {(pendingImagePreview || /^https?:\/\//i.test(draft.image_url)) && <div className="flex items-center gap-3 rounded-lg border p-3">
                                         <Image src={pendingImagePreview || draft.image_url} alt="Product image preview" width={80} height={80} unoptimized className="h-20 w-20 rounded-md bg-slate-100 object-contain" />
                                         <div className="min-w-0 flex-1 text-xs text-slate-600">{pendingImage ? `${pendingImage.name} · optimized during upload` : "Current product image"}</div>
-                                        <button type="button" className="rounded-md border border-red-200 px-3 py-2 text-xs font-semibold text-red-700" onClick={() => { setPendingImage(null); setPendingImagePreview(""); setImageRemoving(true); setDraft({ ...draft, image_url: "" }); }}>Remove image</button>
+                                        <button type="button" className="rounded-md border border-red-200 px-3 py-2 text-xs font-semibold text-red-700" onClick={() => { setPendingImage(null); setPendingImagePreview(""); setImageError(""); if (!pendingImage) setDraft({ ...draft, image_url: "" }); }}>{pendingImage ? "Cancel selection" : "Remove image"}</button>
                                     </div>}
                                     {imageError && <p role="alert" className="text-xs text-red-700">{imageError}</p>}
                                     <p className="text-xs text-slate-500">Uploads require an active Admin or Manager session with verified authenticator MFA. Public visitors can view product images but cannot upload, replace, or delete them.</p>
@@ -826,7 +832,7 @@ export default function ProductsPage({
                             <div className="space-y-3"><div className="flex items-center justify-between"><div><h3 className="font-semibold">Variants</h3><p className="text-xs text-slate-500">Each SKU represents a sellable size/color variant.</p></div><button type="button" onClick={() => setDraft({ ...draft, variants: [...draft.variants, { sku: "", size: "", color: "", material: "", price: "", is_active: true }] })} className="rounded-lg border px-3 py-2 text-sm font-semibold">Add variant</button></div>
                                 {draft.variants.map((variant, index) => <div key={variant.id ?? `new-${index}`} className="grid gap-3 rounded-xl border p-3 sm:grid-cols-2 lg:grid-cols-3"><label className="space-y-1 text-xs font-semibold">SKU<input required maxLength={100} value={variant.sku} onChange={e => setDraft({ ...draft, variants: draft.variants.map((row, i) => i === index ? { ...row, sku: e.target.value } : row) })} className="w-full rounded-lg border px-3 py-2 text-sm"/></label><label className="space-y-1 text-xs font-semibold">Price<input required type="number" min="0" max="9999999999.99" step="0.01" value={variant.price} onChange={e => setDraft({ ...draft, variants: draft.variants.map((row, i) => i === index ? { ...row, price: e.target.value } : row) })} className="w-full rounded-lg border px-3 py-2 text-sm"/></label><label className="space-y-1 text-xs font-semibold">Size<input value={variant.size} onChange={e => setDraft({ ...draft, variants: draft.variants.map((row, i) => i === index ? { ...row, size: e.target.value } : row) })} className="w-full rounded-lg border px-3 py-2 text-sm"/></label><label className="space-y-1 text-xs font-semibold">Color<input value={variant.color} onChange={e => setDraft({ ...draft, variants: draft.variants.map((row, i) => i === index ? { ...row, color: e.target.value } : row) })} className="w-full rounded-lg border px-3 py-2 text-sm"/></label><label className="space-y-1 text-xs font-semibold">Material<input value={variant.material} onChange={e => setDraft({ ...draft, variants: draft.variants.map((row, i) => i === index ? { ...row, material: e.target.value } : row) })} className="w-full rounded-lg border px-3 py-2 text-sm"/></label>{formMode === "edit" && variant.id && <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={variant.is_active} onChange={e => setDraft({ ...draft, variants: draft.variants.map((row, i) => i === index ? { ...row, is_active: e.target.checked } : row) })}/>Variant active</label>}{draft.variants.length > 1 && !variant.id && <button type="button" onClick={() => setDraft({ ...draft, variants: draft.variants.filter((_, i) => i !== index) })} className="justify-self-start text-xs font-semibold text-red-700">Remove new variant</button>}</div>)}
                             </div>
-                            <div className="flex justify-end gap-2 border-t pt-4"><button type="button" onClick={() => setFormMode(null)} className="rounded-lg border px-4 py-2 text-sm font-semibold">Cancel</button><button type="submit" disabled={saving || !draft.department_id || draft.audiences.length === 0 || draft.activity_ids.length === 0 || draft.variants.some(variant => !variant.sku.trim() || !variant.price || Number(variant.price) < 0)} className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104c3b] disabled:opacity-50">{saving ? "Saving…" : formMode === "create" ? "Create product" : "Save changes"}</button></div>
+                            <div className="flex justify-end gap-2 border-t pt-4"><button type="button" disabled={saving} onClick={() => setFormMode(null)} className="rounded-lg border px-4 py-2 text-sm font-semibold">Cancel</button><button type="submit" disabled={saving || !!imageError || !draft.name.trim() || !draft.department_id || draft.audiences.length === 0 || draft.activity_ids.length === 0 || draft.variants.some(variant => !variant.sku.trim() || !variant.price || Number(variant.price) < 0)} className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104c3b] disabled:opacity-50">{saving ? "Saving…" : formMode === "create" ? "Create product" : "Save changes"}</button></div>
                         </form>
                     </section>
                 </div>
@@ -870,6 +876,7 @@ export default function ProductsPage({
                         ) : selectedProduct ? (
                             <>
                                 {canUpdate && <div className="mb-4 flex flex-wrap justify-end gap-2">{canManageLifecycle && <button type="button" onClick={() => void changeProductStatus(selectedProduct)} disabled={statusUpdating} className="rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-60">{statusUpdating ? "Updating…" : selectedProduct.is_active ? "Deactivate product" : "Reactivate product"}</button>}<button type="button" onClick={() => openEditForm(selectedProduct)} className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104c3b]">Edit product</button></div>}
+                                <div className="mb-3 h-24 w-24"><ProductArtwork product={selectedProduct} className="h-full w-full" /></div>
                                 <div className="product-details-info">
                                     <p><strong>Product ID:</strong> {selectedProduct.id}</p>
                                     <p><strong>Slug:</strong> {selectedProduct.slug}</p>
@@ -982,3 +989,4 @@ export default function ProductsPage({
         </div>
     );
 }
+
