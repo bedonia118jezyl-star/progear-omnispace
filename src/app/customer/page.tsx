@@ -59,6 +59,8 @@ export default function CustomerPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [departments, setDepartments] = useState<Array<{ id: number; name: string }>>([]);
   const [brands, setBrands] = useState<Array<{ id: number; name: string }>>([]);
+  const departmentsRef = useRef(departments);
+  const brandsRef = useRef(brands);
   const [activityOptions, setActivityOptions] = useState<Array<{ id: number; name: string }>>([]);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -138,18 +140,32 @@ export default function CustomerPage() {
       if (departmentId) params.set("department_id", departmentId);
       if (activityId) params.set("activity_id", activityId);
       if (brandId) params.set("brand_id", brandId);
-      const [catalog, deptData, brandData] = await Promise.all([
-        request<Product[]>(`/products/?${params.toString()}`, { signal: controller.signal }, false),
-        departments.length ? Promise.resolve(departments) : request<Array<{ id: number; name: string }>>("/departments/", { signal: controller.signal }, false),
-        brands.length ? Promise.resolve(brands) : request<Array<{ id: number; name: string }>>("/brands/", { signal: controller.signal }, false),
-      ]);
-      if (sequence !== catalogRequestSequence.current) return;
-      if (!Array.isArray(catalog) || !Array.isArray(deptData) || !Array.isArray(brandData)) {
-        throw new Error("The catalog service returned an unexpected response.");
+      const lookups: Promise<unknown>[] = [];
+      if (!departmentsRef.current.length) {
+        lookups.push(request<Array<{ id: number; name: string }>>("/departments/", { signal: controller.signal }, false)
+          .then((items) => {
+            if (sequence === catalogRequestSequence.current && Array.isArray(items)) {
+              departmentsRef.current = items;
+              setDepartments(items);
+            }
+          })
+          .catch(() => { /* Department browsing can use its editorial fallbacks without blocking products. */ }));
       }
+      if (!brandsRef.current.length) {
+        lookups.push(request<Array<{ id: number; name: string }>>("/brands/", { signal: controller.signal }, false)
+          .then((items) => {
+            if (sequence === catalogRequestSequence.current && Array.isArray(items)) {
+              brandsRef.current = items;
+              setBrands(items);
+            }
+          })
+          .catch(() => { /* Brand filters remain unavailable until the lookup can be loaded. */ }));
+      }
+      void Promise.allSettled(lookups);
+      const catalog = await request<Product[]>(`/products/?${params.toString()}`, { signal: controller.signal }, false);
+      if (sequence !== catalogRequestSequence.current) return;
+      if (!Array.isArray(catalog)) throw new Error("The catalog service returned an unexpected product response.");
       setProducts(catalog);
-      setDepartments((previous) => previous.length === deptData.length && previous.every((item, index) => item.id === deptData[index]?.id && item.name === deptData[index]?.name) ? previous : deptData);
-      setBrands((previous) => previous.length === brandData.length && previous.every((item, index) => item.id === brandData[index]?.id && item.name === brandData[index]?.name) ? previous : brandData);
     } catch (err) {
       if (sequence !== catalogRequestSequence.current) return;
       setProducts([]);
@@ -165,7 +181,7 @@ export default function CustomerPage() {
         setLoadingCatalog(false);
       }
     }
-  }, [activityId, availableOnly, brandId, brands, departmentId, departments, request, search, sort]);
+  }, [activityId, availableOnly, brandId, departmentId, request, search, sort]);
 
   useEffect(() => {
     let active = true;
@@ -320,13 +336,17 @@ export default function CustomerPage() {
   async function openProduct(product: Product) {
     setSelected(product); setSelectedVariant(product.product_variants?.[0] || null); setDetailReviews([]);
     try {
-      const [details, reviewData, activities] = await Promise.all([
-        request<Product>(`/products/${product.id}`, {}, false),
+      const optionalDetails = Promise.allSettled([
         request<{ items: typeof detailReviews }>(`/reviews/product/${product.id}`, {}, false),
         request<Array<{ id: number; name: string }>>("/activities/", {}, false),
       ]);
-      setSelected(details); setSelectedVariant(details.product_variants?.[0] || null); setDetailReviews(reviewData.items || []); setActivityNames(activities);
-    } catch { /* The product card remains available if review details fail. */ }
+      const details = await request<Product>(`/products/${product.id}`, {}, false);
+      setSelected(details); setSelectedVariant(details.product_variants?.[0] || null);
+
+      const [reviewResult, activityResult] = await optionalDetails;
+      if (reviewResult.status === "fulfilled") setDetailReviews(reviewResult.value.items || []);
+      if (activityResult.status === "fulfilled") setActivityNames(activityResult.value);
+    } catch { /* Keep the product card data if the required detail request fails. */ }
   }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
