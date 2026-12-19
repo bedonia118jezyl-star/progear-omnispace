@@ -245,6 +245,7 @@ function manilaDateKey(date: Date) {
 }
 
 type DashboardData = {
+  catalogLoaded: boolean;
   products: number;
   outOfStock: number;
   stockAccess: boolean;
@@ -293,6 +294,7 @@ function Dashboard({ onNavigate, permissions }: {
   permissions: string[];
 }) {
   const [data, setData] = useState<DashboardData>({
+    catalogLoaded: false,
     products: 0,
     outOfStock: 0,
     stockAccess: false,
@@ -343,42 +345,72 @@ function Dashboard({ onNavigate, permissions }: {
             .slice(0, 10)
         );
 
-        const productPages: DashboardProduct[][] = [];
-        for (let offset = 0; ; offset += 100) {
-          const response = await fetch(
-            `${apiUrl}/products/?offset=${offset}&page_size=100`,
-            { headers }
-          );
-          if (!response.ok) {
-            throw new Error(`Products request failed (${response.status}).`);
+        const failures: string[] = [];
+        async function readPanel<T,>(label: string, read: () => Promise<T>) {
+          try {
+            return await read();
+          } catch (err) {
+            failures.push(label + (err instanceof Error ? " (" + err.message + ")" : ""));
+            return null;
           }
-          const pageData = await response.json();
-          const page = Array.isArray(pageData)
-            ? pageData
-            : Array.isArray(pageData.products) ? pageData.products : [];
-          productPages.push(page);
-          if (page.length < 100) break;
         }
 
-        const stockAccess = permissions.includes("*") || permissions.includes("inventory.view");
+        async function request(path: string) {
+          const response = await fetch(apiUrl + path, { headers, cache: "no-store" });
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          return response.json();
+        }
+
+        async function loadProducts() {
+          const pages: DashboardProduct[][] = [];
+          for (let offset = 0; ; offset += 100) {
+            const result = await request("/products/?offset=" + offset + "&page_size=100");
+            const page = Array.isArray(result) ? result : result?.products;
+            if (!Array.isArray(page)) throw new Error("Invalid catalog");
+            pages.push(page);
+            if (page.length < 100) return pages;
+          }
+        }
+
+        const stockPermission = permissions.includes("*") || permissions.includes("inventory.view");
         const salesReportAccess = hasPermission(permissions, ["reports.sales.view"]);
         const paymentPermission = hasPermission(permissions, ["payments.collect"]);
         const reportParams = new URLSearchParams({
           start_date: reportDates[0],
           end_date: reportDates[reportDates.length - 1],
         });
-        const [stockResponse, paymentsResponse, reportResponse] = await Promise.all([
-          stockAccess ? fetch(`${apiUrl}/inventory/stock`, { headers }) : Promise.resolve(null),
-          paymentPermission ? fetch(`${apiUrl}/payments/staff/transactions?limit=100`, { headers }) : Promise.resolve(null),
-          salesReportAccess ? fetch(`${apiUrl}/reports/sales?${reportParams}`, { headers, cache: "no-store" }) : Promise.resolve(null),
+        const [catalog, inventory, sales, report] = await Promise.all([
+          readPanel("Products", loadProducts),
+          stockPermission ? readPanel("Inventory", async () => {
+            const rows: DashboardStock[] = await request("/inventory/stock");
+            if (!Array.isArray(rows)) throw new Error("Invalid stock response");
+            return rows;
+          }) : null,
+          paymentPermission ? readPanel("Payments", async () => {
+            const result = await request("/payments/staff/transactions?limit=100");
+            if (!Array.isArray(result?.transactions)) throw new Error("Invalid transactions");
+            return result.transactions as DashboardSale[];
+          }) : null,
+          salesReportAccess ? readPanel("Sales", async () => {
+            const result: DailySalesReport = await request("/reports/sales?" + reportParams);
+            if (!Array.isArray(result.sales_by_day)) throw new Error("Missing daily trend");
+            return {
+              days: result.sales_by_day.map((row) => ({
+                date: row.date,
+                amount: Number(row.merchandise_sales_before_returns ?? 0),
+                refunds: Number(row.successful_refunds ?? 0),
+              })),
+              count: Number(result.transaction_count ?? 0),
+            };
+          }) : null,
         ]);
-
-        if (stockResponse && !stockResponse.ok) {
-          throw new Error(`Inventory request failed (${stockResponse.status}).`);
-        }
-
-        const stockData: DashboardStock[] = stockResponse ? await stockResponse.json() : [];
-        const stock = Array.isArray(stockData) ? stockData : [];
+        const productPages = catalog ?? [];
+        const stock = inventory ?? [];
+        const stockAccess = inventory !== null && catalog !== null;
+        const salesAccess = report !== null;
+        const paymentAccess = sales !== null;
+        const dailySales = report?.days ?? [];
+        const transactionCount = report?.count ?? 0;
         const availableByVariant = new Map<number, number>();
         for (const product of productPages.flat()) {
           for (const variant of product.product_variants ?? []) {
@@ -398,41 +430,14 @@ function Dashboard({ onNavigate, permissions }: {
         }
         const outOfStock = Array.from(availableByVariant.values()).filter((available) => available <= 0).length;
 
-        let dailySales: { date: string; amount: number; refunds: number }[] = [];
-        let salesAccess = false;
-        let transactionCount = 0;
-        if (reportResponse?.ok) {
-          const report: DailySalesReport = await reportResponse.json();
-          if (!Array.isArray(report.sales_by_day)) {
-            throw new Error("Sales report did not include its daily trend data.");
-          }
-          dailySales = report.sales_by_day.map((row) => ({
-            date: row.date,
-            amount: Number(row.merchandise_sales_before_returns ?? 0),
-            refunds: Number(row.successful_refunds ?? 0),
-          }));
-          salesAccess = true;
-          transactionCount = Number(report.transaction_count ?? 0);
-        } else if (reportResponse && reportResponse.status !== 401 && reportResponse.status !== 403) {
-          throw new Error(`Sales report request failed (${reportResponse.status}).`);
-        }
-
-        let sales: DashboardSale[] = [];
-        let paymentAccess = false;
-        if (paymentsResponse?.ok) {
-          const paymentsData = await paymentsResponse.json();
-          sales = Array.isArray(paymentsData.transactions) ? paymentsData.transactions : [];
-          paymentAccess = true;
-        } else if (paymentsResponse && paymentsResponse.status !== 403 && paymentsResponse.status !== 401) {
-          throw new Error(`Payment activity request failed (${paymentsResponse.status}).`);
-        }
-
         if (!cancelled) {
+          setError(failures.length ? "Unavailable: " + failures.join(", ") : "");
           setData({
+            catalogLoaded: catalog !== null,
             products: productPages.reduce((total, page) => total + page.length, 0),
             outOfStock,
             stockAccess,
-            sales,
+            sales: sales ?? [],
             salesAccess,
             paymentAccess,
             grossSales: dailySales.reduce((total, row) => total + row.amount, 0),
@@ -461,6 +466,11 @@ function Dashboard({ onNavigate, permissions }: {
     };
   }, [permissions, refreshCount]);
 
+  if (loading) return <div className="dashboard-content" role="status">Loading dashboard…</div>;
+
+  const salesFailed = !data.salesAccess && hasPermission(permissions, ["reports.sales.view"]);
+  const stockFailed = !data.stockAccess && hasPermission(permissions, ["inventory.view"]);
+  const paymentFailed = !data.paymentAccess && hasPermission(permissions, ["payments.collect"]);
   const weeklySales = data.dailySales.map((day) => ({
     ...day,
     label: new Date(`${day.date}T12:00:00+08:00`).toLocaleDateString("en-PH", { weekday: "short", timeZone: "Asia/Manila" }),
@@ -512,10 +522,10 @@ function Dashboard({ onNavigate, permissions }: {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
               })}`
-              : "Restricted"
+              : salesFailed ? "Unavailable" : "Restricted"
           }
           loading={loading}
-          statusLabel={error ? "Data unavailable" : data.salesAccess ? "Backend report" : "Restricted by role"}
+          statusLabel={salesFailed ? "Data unavailable" : data.salesAccess ? "Backend report" : "Restricted by role"}
         />
         <MetricCard
           label="SALES TRANSACTIONS"
@@ -524,26 +534,26 @@ function Dashboard({ onNavigate, permissions }: {
           value={
             data.salesAccess
               ? data.transactionCount.toLocaleString("en-PH")
-              : "Restricted"
+              : salesFailed ? "Unavailable" : "Restricted"
           }
           loading={loading}
-          statusLabel={error ? "Data unavailable" : data.salesAccess ? "Backend report" : "Restricted by role"}
+          statusLabel={salesFailed ? "Data unavailable" : data.salesAccess ? "Backend report" : "Restricted by role"}
         />
         <MetricCard
           label="ACTIVE PRODUCTS"
           icon="products"
           helper="Products in the active catalog"
-          value={error ? "Unavailable" : data.products.toLocaleString("en-PH")}
+          value={!data.catalogLoaded ? "Unavailable" : data.products.toLocaleString("en-PH")}
           loading={loading}
-          statusLabel={error ? "Request failed" : "Active catalog"}
+          statusLabel={!data.catalogLoaded ? "Request failed" : "Active catalog"}
         />
         <MetricCard
           label="OUT-OF-STOCK VARIANTS"
           icon="inventory"
           helper="Variants with no available stock"
-          value={error ? "Unavailable" : data.stockAccess ? data.outOfStock.toLocaleString("en-PH") : "Restricted"}
+          value={stockFailed ? "Unavailable" : data.stockAccess ? data.outOfStock.toLocaleString("en-PH") : "Restricted"}
           loading={loading}
-          statusLabel={error ? "Request failed" : data.stockAccess ? "Current stock" : "Restricted by role"}
+          statusLabel={stockFailed ? "Request failed" : data.stockAccess ? "Current stock" : "Restricted by role"}
         />
       </div>
 
@@ -555,11 +565,11 @@ function Dashboard({ onNavigate, permissions }: {
               <p>Paid merchandise after discounts, before returns</p>
             </div>
             <span className="panel-tag">
-              {error ? "UNAVAILABLE" : data.salesAccess ? "LIVE DATA" : "RESTRICTED"}
+              {salesFailed ? "UNAVAILABLE" : data.salesAccess ? "LIVE DATA" : "RESTRICTED"}
             </span>
           </div>
 
-          {error ? (
+          {salesFailed ? (
             <div className="chart-empty" role="status">
               <strong>Sales data is unavailable</strong>
               <p>Refresh the dashboard after the reporting service is available.</p>
@@ -647,14 +657,14 @@ function Dashboard({ onNavigate, permissions }: {
             <strong>
               {loading
                 ? "Loading inventory..."
-                : error
+                : stockFailed
                   ? "Inventory data is unavailable"
                   : data.stockAccess
                     ? `${data.outOfStock.toLocaleString("en-PH")} out-of-stock variants`
                     : "Inventory data is restricted"}
             </strong>
             <p>
-              {error
+              {stockFailed
                 ? "Refresh the dashboard after the inventory service is available."
                 : data.stockAccess
                   ? "Based on on-hand stock minus reserved stock."
@@ -680,7 +690,9 @@ function Dashboard({ onNavigate, permissions }: {
             : null}
         </div>
 
-        {!data.paymentAccess ? (
+        {paymentFailed ? (
+          <div className="table-empty">Payment activity is unavailable. Refresh to retry.</div>
+        ) : !data.paymentAccess ? (
           <div className="table-empty">
             <div>
               <strong>Transaction data is restricted</strong>
