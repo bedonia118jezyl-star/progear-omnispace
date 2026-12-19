@@ -106,16 +106,26 @@ export default function CustomerPage() {
     return data as T;
   }, [token]);
 
+  const currentToken = useRef<string | null>(null);
   useEffect(() => {
-    let alive = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!alive) return;
-      setToken(data.session?.access_token ?? null);
-      setEmail(data.session?.user.email ?? "");
-    });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setToken(session?.access_token ?? null);
+    let userId: string | undefined;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (userId !== session?.user.id || event === "SIGNED_OUT") {
+        userId = session?.user.id;
+        setProfile(null); setOrders([]); setOrderDetail(null); setWishlist([]);
+        setLoyalty(null); setLoyaltyTransactions([]); setProfileNotice("");
+        setProfileForm({ full_name: "", phone: "", address: "" });
+        setCheckoutForm(current => ({ ...current, shipping_address: "" }));
+        setAuthForm({ name: "", email: "", password: "", phone: "" });
+      }
+      currentToken.current = session?.access_token ?? null;
+      setToken(currentToken.current);
       setEmail(session?.user.email ?? "");
+      if (event === "INITIAL_SESSION" && new URLSearchParams(window.location.search).has("account")) {
+        setSection("account");
+        if (window.location.hash.includes("error=")) setNotice("This confirmation link is invalid or expired.");
+        window.history.replaceState(window.history.state, "", "/customer");
+      }
     });
     const cartTimer = window.setTimeout(() => {
       try {
@@ -123,7 +133,7 @@ export default function CustomerPage() {
         if (stored) setCart(JSON.parse(stored) as CartLine[]);
       } catch { localStorage.removeItem("progear-customer-cart"); }
     }, 0);
-    return () => { alive = false; window.clearTimeout(cartTimer); subscription.unsubscribe(); };
+    return () => { currentToken.current = null; window.clearTimeout(cartTimer); subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -239,18 +249,20 @@ export default function CustomerPage() {
   const loadAccountData = useCallback(async () => {
     if (!token) { setProfile(null); setOrders([]); setWishlist([]); setLoyalty(null); return; }
     try {
-      const [profileData, ordersData, wishlistData, loyaltyData, transactionsData] = await Promise.all([
-        request<{ id: number; full_name: string; email: string; phone?: string | null; address?: string | null }>("/customers/me"),
+      const profileData = await request<{ id: number; full_name: string; email: string; phone?: string | null; address?: string | null }>("/customers/me");
+      if (currentToken.current !== token) return;
+      setProfile(profileData); setProfileForm({ full_name: profileData.full_name || "", phone: profileData.phone || "", address: profileData.address || "" });
+      setCheckoutForm((current) => ({ ...current, shipping_address: current.shipping_address || profileData.address || "" }));
+      const [ordersData, wishlistData, loyaltyData, transactionsData] = await Promise.all([
         request<{ orders: Order[] }>("/orders/?offset=0&page_size=50"),
         request<{ items: Array<{ product: Product }> }>("/wishlist/"),
         request<{ account: { points_balance: number; points_debt?: number }; redemption_value: number }>("/loyalty/account"),
         request<{ items: Array<{ transaction_type: string; points_change: number; description?: string; created_at: string }> }>("/loyalty/transactions"),
       ]);
-      setProfile(profileData); setProfileForm({ full_name: profileData.full_name || "", phone: profileData.phone || "", address: profileData.address || "" });
-      setCheckoutForm((current) => ({ ...current, shipping_address: current.shipping_address || profileData.address || "" }));
+      if (currentToken.current !== token) return;
       setOrders(ordersData.orders || []); setWishlist((wishlistData.items || []).map((item) => item.product));
       setLoyalty({ ...loyaltyData.account, redemption_value: loyaltyData.redemption_value }); setLoyaltyTransactions(transactionsData.items || []);
-    } catch (err) { setNotice(err instanceof Error ? err.message : "Unable to load your account."); }
+    } catch (err) { if (currentToken.current === token) setNotice(err instanceof Error ? err.message : "Unable to load your account."); }
   }, [request, token]);
 
   useEffect(() => {
@@ -304,18 +316,23 @@ export default function CustomerPage() {
   }
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setAuthError(""); setBusy(true);
+    event.preventDefault();
+    if (busy) return;
+    if (recoveringPassword) return requestPasswordRecovery();
+    setNotice(""); setAuthError(""); setBusy(true);
     try {
       if (authMode === "signup") {
-        const { error } = await supabase.auth.signUp({ email: authForm.email.trim(), password: authForm.password, options: { data: { full_name: authForm.name.trim(), phone: authForm.phone.trim() } } });
+        if (!authForm.name.trim()) throw new Error("Enter your full name.");
+        const { data, error } = await supabase.auth.signUp({ email: authForm.email.trim(), password: authForm.password, options: { emailRedirectTo: window.location.origin + "/customer?account=1", data: { full_name: authForm.name.trim(), phone: authForm.phone.trim() } } });
         if (error) throw error;
-        setNotice("Account created. If email confirmation is enabled, verify your email before signing in.");
+        setNotice(data.session ? "Account created." : "Check your email to confirm your account before signing in.");
         setAuthMode("login");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: authForm.email.trim(), password: authForm.password });
         if (error) throw error;
         setSection("account");
       }
+      setAuthForm(current => ({ ...current, password: "" }));
     } catch (err) { setAuthError(err instanceof Error ? err.message : "Unable to authenticate."); }
     finally { setBusy(false); }
   }
@@ -343,7 +360,13 @@ export default function CustomerPage() {
     }
   }
 
-  async function signOut() { await supabase.auth.signOut(); setSection("shop"); setOrderDetail(null); setNotice("You have signed out."); }
+  async function signOut() {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
+      setSection("shop"); setNotice("You have signed out.");
+    } catch { setNotice("Sign-out failed. Please try again."); }
+  }
 
   function addToCart(product: Product, variant: Variant) {
     if (!variant.available) return;
@@ -493,14 +516,14 @@ export default function CustomerPage() {
 
     {section !== "shop" && <section className={styles.accountPage}><div className={styles.pageHeading}><span className={styles.kicker}>YOUR PROGEAR</span><h1>{sectionTitle[section]}</h1><p>{section === "orders" ? "Follow every order from checkout through fulfillment." : section === "account" ? "Manage your profile and shopping preferences." : section === "rewards" ? "Your points balance and rewards activity." : "The gear you’ve saved for later."}</p></div>
       {section === "account" && (!token ? <div className={styles.authLayout}><div className={styles.authIntro}><span className={styles.kicker}>WELCOME TO PROGEAR</span><h2>{authMode === "login" ? "Good to see you again." : "Create your ProGear account."}</h2><p>Sign in to check out, track orders, save gear, and see your rewards.</p><div className={styles.authPerks}><span>✓ Secure checkout</span><span>✓ Order updates</span><span>✓ Member rewards</span></div></div><form className={styles.authForm} onSubmit={submitAuth}>
-        <div className={styles.authTabs}><button type="button" className={authMode === "login" ? styles.authTabActive : ""} onClick={() => { setAuthMode("login"); setRecoveringPassword(false); setAuthError(""); }}>Sign in</button><button type="button" className={authMode === "signup" ? styles.authTabActive : ""} onClick={() => { setAuthMode("signup"); setRecoveringPassword(false); setAuthError(""); }}>Create account</button></div>
+        <div className={styles.authTabs}><button type="button" className={authMode === "login" ? styles.authTabActive : ""} onClick={() => { setAuthForm(current => ({ ...current, password: "" })); setAuthMode("login"); setRecoveringPassword(false); setAuthError(""); }}>Sign in</button><button type="button" className={authMode === "signup" ? styles.authTabActive : ""} onClick={() => { setAuthForm(current => ({ ...current, password: "" })); setAuthMode("signup"); setRecoveringPassword(false); setAuthError(""); }}>Create account</button></div>
         {authMode === "signup" && <label>Full name<input required value={authForm.name} onChange={(event) => setAuthForm({ ...authForm, name: event.target.value })} autoComplete="name"/></label>}
         <label>Email address<input required type="email" value={authForm.email} onChange={(event) => setAuthForm({ ...authForm, email: event.target.value })} autoComplete="email"/></label>
         {authMode === "signup" && <label>Phone number <span className={styles.optional}>(optional)</span><input type="tel" value={authForm.phone} onChange={(event) => setAuthForm({ ...authForm, phone: event.target.value })} autoComplete="tel"/></label>}
         {!recoveringPassword && <label>Password{authMode === "signup" ? " (at least 12 characters)" : ""}<input required type="password" minLength={authMode === "signup" ? 12 : undefined} value={authForm.password} onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })} autoComplete={authMode === "login" ? "current-password" : "new-password"}/></label>}
-        {authMode === "login" && <button type="button" className={styles.textButton} onClick={() => { setAuthError(""); setRecoveringPassword((current) => !current); }}>{recoveringPassword ? "Back to sign in" : "Forgot password?"}</button>}
+        {authMode === "login" && <button type="button" className={styles.textButton} onClick={() => { setAuthError(""); setAuthForm(current => ({ ...current, password: "" })); setRecoveringPassword((current) => !current); }}>{recoveringPassword ? "Back to sign in" : "Forgot password?"}</button>}
         {authError && <div className={styles.formError} role="alert">{authError}</div>}{notice && <div className={styles.formNotice} role="status">{notice}</div>}
-        {recoveringPassword ? <button type="button" className={styles.primaryButton} disabled={busy} onClick={() => void requestPasswordRecovery()}>{busy ? "Please wait…" : "Send reset link"}</button> : <button className={styles.primaryButton} disabled={busy}>{busy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create account"}</button>}
+        {recoveringPassword ? <button type="submit" className={styles.primaryButton} disabled={busy}>{busy ? "Please wait…" : "Send reset link"}</button> : <button className={styles.primaryButton} disabled={busy}>{busy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create account"}</button>}
       </form></div> : <div className={styles.profileLayout}><form className={styles.profileCard} onSubmit={saveProfile}><div className={styles.cardHeader}><div><span className={styles.kicker}>PROFILE DETAILS</span><h2>Personal information</h2></div><button type="button" className={styles.textButton} onClick={() => void signOut()}>Sign out</button></div><label>Full name<input required value={profileForm.full_name} onChange={(event) => setProfileForm({ ...profileForm, full_name: event.target.value })}/></label><label>Email address<input value={profile?.email || email} readOnly/><small>Email changes are managed through your verified sign-in identity.</small></label><label>Phone<input type="tel" value={profileForm.phone} onChange={(event) => setProfileForm({ ...profileForm, phone: event.target.value })}/></label><label>Default delivery address<textarea rows={3} value={profileForm.address} onChange={(event) => setProfileForm({ ...profileForm, address: event.target.value })}/></label>{profileNotice && <div className={styles.formNotice}>{profileNotice}</div>}<button className={styles.primaryButton} disabled={busy}>{busy ? "Saving…" : "Save profile"}</button></form><div className={styles.profileAside}><div className={styles.pointsCard}><span>YOUR POINTS</span><strong>{loyalty?.points_balance ?? "—"}</strong><p>Current rewards balance</p><button onClick={() => setSection("rewards")}>View rewards →</button></div><div className={styles.accountEmail}><span>Signed in as</span><strong>{profile?.email || email}</strong></div></div></div>)}
       {section === "wishlist" && (!token ? <div className={styles.emptyState}><span>♡</span><h3>Save gear for later</h3><p>Sign in to keep your wishlist across devices.</p><button onClick={() => setSection("account")}>Sign in</button></div> : wishlist.length ? <div className={styles.productGrid}>{wishlist.map((product) => <article className={styles.productCard} key={product.id}><button className={styles.productImageButton} onClick={() => void openProduct(product)}><div className={styles.productImage}><ProductArtwork product={product} /></div></button><div className={styles.productCardInfo}><div><span className={styles.productBrand}>{product.brands?.name || "PROGEAR"}</span><button className={styles.wishIcon} onClick={() => void toggleWishlist(product)}>♥</button></div><button className={styles.productName} onClick={() => void openProduct(product)}>{product.name}</button><strong>{product.product_variants?.length ? money(Math.min(...product.product_variants.map((variant) => Number(variant.price)))) : "View options"}</strong><button className={styles.inlineAction} onClick={() => void openProduct(product)}>Choose options</button></div></article>)}</div> : <div className={styles.emptyState}><span>♡</span><h3>Your wishlist is ready</h3><p>Tap the heart on anything you like and find it here.</p><button onClick={() => setSection("shop")}>Explore the shop</button></div>)}
       {section === "orders" && (!token ? <div className={styles.emptyState}><h3>Sign in to view orders</h3><p>Your order history is private to your account.</p><button onClick={() => setSection("account")}>Sign in</button></div> : orderDetail ? <div className={styles.orderDetail}><button className={styles.backButton} onClick={() => setOrderDetail(null)}>← All orders</button><div className={styles.orderTitle}><div><span className={styles.kicker}>ORDER DETAILS</span><h2>{orderDetail.order.order_number || `Order #${orderDetail.order.id}`}</h2><p>Placed {new Date(orderDetail.order.created_at).toLocaleDateString("en-PH", { dateStyle: "long" })}</p></div><span className={styles.statusPill}>{orderDetail.fulfillment?.status || orderDetail.order.status}</span></div><div className={styles.orderColumns}><div className={styles.orderCard}><h3>Items</h3>{orderDetail.items.map((item) => <div className={styles.orderLine} key={item.id}><div className={styles.orderThumb}><ProductArtwork product={item.product} /></div><div><strong>{item.product?.name || "Product"}</strong><span>{item.variant?.sku || `Variant ${item.variant_id}`} · Qty {item.quantity}</span><button className={styles.textButton} onClick={() => setReviewDraft({ product_id: item.product?.id || 0, sale_item_id: item.id, rating: 5, review_text: "" })}>Write a review</button></div><b>{money(item.subtotal - item.discount_amount)}</b></div>)}<div className={styles.orderTotal}><span>Order total</span><strong>{money(orderDetail.order.total_amount)}</strong></div></div><div className={styles.orderCard}><h3>Delivery & payment</h3><p><b>Fulfillment</b><br/>{orderDetail.fulfillment?.fulfillment_method || orderDetail.order.fulfillment_method} · {orderDetail.fulfillment?.status || orderDetail.order.status}</p>{orderDetail.fulfillment?.tracking_number && <p><b>Tracking number</b><br/>{orderDetail.fulfillment.tracking_number}</p>}<p><b>Payment</b><br/>{orderDetail.payment?.payment_method || orderDetail.order.payment_method} · {orderDetail.payment?.status || orderDetail.order.payment_status}</p>{orderDetail.order.shipping_address && <p><b>Delivery address</b><br/>{orderDetail.order.shipping_address}</p>}<div className={styles.timeline}>{orderDetail.fulfillment_history.map((event, index) => <div key={`${event.created_at}-${index}`}><i/><span><b>{event.new_status.replaceAll("_", " ")}</b><small>{new Date(event.created_at).toLocaleString("en-PH")}</small></span></div>)}</div></div></div></div> : orders.length ? <div className={styles.ordersList}>{orders.map((order) => <button className={styles.orderRow} key={order.id} onClick={() => void showOrder(order.id)}><span className={styles.orderGlyph}>PG</span><span className={styles.orderMain}><strong>{order.order_number || `Order #${order.id}`}</strong><small>{new Date(order.created_at).toLocaleDateString("en-PH", { dateStyle: "medium" })} · {order.payment_method}</small></span><span className={styles.statusPill}>{order.status}</span><strong>{money(order.total_amount)}</strong><span className={styles.arrow}>→</span></button>)}</div> : <div className={styles.emptyState}><span>▤</span><h3>No orders yet</h3><p>Your orders and their updates will show up here.</p><button onClick={() => setSection("shop")}>Start shopping</button></div>)}
