@@ -10,10 +10,10 @@ The accepted `supabase/security/migration_security_manifest.json` remains at 70 
 
 This is single-image-per-product management using the existing schema. Multiple galleries and variant-specific images are not implemented. No media has been uploaded and no product record was modified.
 
-SHA-256: `71C7FCBEE98BDF805985E2CA8A8D6CF00C57F0EF94FB504285EC99B39002A3CD`
+SHA-256: `1D40985480626CA9D5D15F942076FCB1A876CE02D1A8197DDD74BB9248193CE4`
 
 Read-only acceptance SQL: `supabase/tests/product_media_storage_acceptance_readonly.sql`  
-SHA-256: `D2F752A12EBFE213CD9ED6D968CE0FD1649F65A96743FA93E298F33D716A5BCB`
+SHA-256: `8C52F2AD178A751CB8AAEFE75FC3E4A4D433882B6071D39837DCFFAEF1C6F091`
 
 ## Product active/inactive lifecycle
 
@@ -27,5 +27,8 @@ Read-only acceptance SQL: `supabase/tests/product_lifecycle_acceptance_readonly.
 SHA-256: `CDE36B9530B3AC671645C4FC09B57705010D9897A2FD08FF30EA7C850907D9DC`
 
 ## Acceptance still required
+
+On 19 December the owner approved a metadata-read policy for active Admin and Manager staff in the `product-images` bucket. The optional migration now includes an authenticated, AAL2-gated `SELECT` policy limited to that bucket, with no anonymous metadata access. The revised policy and validator have not yet been replayed in the local database; the local Docker engine is currently unavailable from this session. No hosted migration or media change has been applied.
+
 
 Before inclusion or hosted use, replay these overlays in an isolated environment and verify storage role policies, MIME/size enforcement, AAL2 denial, URL/object replacement and removal behavior, service-role-only RPC grants, audit events, inactive catalog/POS exclusion, reactivation, and preservation of historical, stock, and variant records. Hosted migration application and product media uploads remain unauthorized and were not performed.
