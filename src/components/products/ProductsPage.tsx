@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import ProductArtwork from "../ProductArtwork";
 import Image from "next/image";
 import { supabase } from "../../lib/supabase";
 
@@ -747,20 +748,7 @@ export default function ProductsPage({
                                         <tr key={product.id}>
                                             <td>
                                                 <div className="product-name-cell">
-                                                    {product.image_url ? (
-                                                        <Image
-                                                            src={product.image_url}
-                                                            alt=""
-                                                            width={37}
-                                                            height={37}
-                                                            unoptimized
-                                                            className="product-thumbnail"
-                                                        />
-                                                    ) : (
-                                                        <div className="product-thumbnail-placeholder">
-                                                            PG
-                                                        </div>
-                                                    )}
+                                                    <ProductArtwork product={product} className="product-thumbnail" />
                                                     <div>
                                                         <strong>{product.name}</strong>
                                                         <span>ID: {product.id}</span>
