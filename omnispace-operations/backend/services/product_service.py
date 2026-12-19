@@ -42,6 +42,15 @@ def attach_product_rating_summaries(products: list):
     return products
 
 
+def _set_availability(product):
+    # Read stock per variant to avoid truncating a catalog-wide stock query.
+    for variant in product.get("product_variants", []):
+        locations = variant.pop("inventory_stock") or []
+        variant["available"] = any(
+            row["quantity_on_hand"] > row["quantity_reserved"] for row in locations
+        )
+
+
 def get_active_products(
     department_id=None,
     classification_id=None,
@@ -66,7 +75,7 @@ def get_active_products(
                 "*, "
                 "departments(*), "
                 "brands(*), "
-                "product_variants(*), "
+                "product_variants(*, inventory_stock(quantity_on_hand, quantity_reserved)), "
                 "product_audiences(*), "
                 "product_activities(activity_id)"
             )
@@ -186,29 +195,8 @@ def get_active_products(
             if product.get("product_variants")
         ]
 
-        # The location ledger is authoritative; product_variants.stock_quantity
-        # is a legacy aggregate and can be stale after location-based movements.
-        variant_ids = [
-            variant["id"]
-            for product in products
-            for variant in product.get("product_variants", [])
-        ]
-        stock_by_variant = {}
-        if variant_ids:
-            stock_response = (
-                admin_supabase.table("inventory_stock")
-                .select("variant_id, quantity_on_hand, quantity_reserved")
-                .in_("variant_id", variant_ids)
-                .execute()
-            )
-            for row in stock_response.data or []:
-                stock_by_variant[row["variant_id"]] = (
-                    stock_by_variant.get(row["variant_id"], 0)
-                    + max(0, row["quantity_on_hand"] - row["quantity_reserved"])
-                )
         for product in products:
-            for variant in product.get("product_variants", []):
-                variant["available"] = stock_by_variant.get(variant["id"], 0) > 0
+            _set_availability(product)
             if available_only:
                 product["product_variants"] = [
                     variant for variant in product.get("product_variants", [])
@@ -268,7 +256,7 @@ def get_active_product(product_id: int):
                 "*, "
                 "departments(*), "
                 "brands(*), "
-                "product_variants(*), "
+                "product_variants(*, inventory_stock(quantity_on_hand, quantity_reserved)), "
                 "product_audiences(*), "
                 "product_activities(activity_id)"
             )
@@ -290,22 +278,7 @@ def get_active_product(product_id: int):
             variant for variant in product.get("product_variants", [])
             if variant.get("is_active", True)
         ]
-        variant_ids = [variant["id"] for variant in product["product_variants"]]
-        if variant_ids:
-            stock_response = (
-                admin_supabase.table("inventory_stock")
-                .select("variant_id, quantity_on_hand, quantity_reserved")
-                .in_("variant_id", variant_ids)
-                .execute()
-            )
-            stock_by_variant = {}
-            for row in stock_response.data or []:
-                stock_by_variant[row["variant_id"]] = (
-                    stock_by_variant.get(row["variant_id"], 0)
-                    + max(0, row["quantity_on_hand"] - row["quantity_reserved"])
-                )
-            for variant in product["product_variants"]:
-                variant["available"] = stock_by_variant.get(variant["id"], 0) > 0
+        _set_availability(product)
 
         product = attach_product_rating_summaries([product])[0]
         logger.info(
