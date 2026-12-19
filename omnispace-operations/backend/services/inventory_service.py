@@ -14,24 +14,32 @@ logger = logging.getLogger(__name__)
 def get_inventory_stock(location_id=None, variant_id=None, current_user=None):
     try:
         location_id = inventory_location_scope(current_user or {}, location_id)
-        query = (
-            admin_supabase.table("inventory_stock")
-            .select(
-                "*, "
-                "inventory_locations(*), "
-                "product_variants(*, products(id, name, slug))"
+        # Read past the REST row limit in stable location/variant order.
+        rows = []
+        page_size = 500
+        while True:
+            query = (
+                admin_supabase.table("inventory_stock")
+                .select(
+                    "*, "
+                    "inventory_locations(*), "
+                    "product_variants(*, products(id, name, slug))"
+                )
             )
-        )
 
-        if location_id is not None:
-            query = query.eq("location_id", location_id)
+            if location_id is not None:
+                query = query.eq("location_id", location_id)
 
-        if variant_id is not None:
-            query = query.eq("variant_id", variant_id)
-
-        response = query.order("location_id").execute()
-
-        return response.data
+            if variant_id is not None:
+                query = query.eq("variant_id", variant_id)
+            page = (
+                query.order("location_id").order("variant_id")
+                .range(len(rows), len(rows) + page_size - 1)
+                .execute().data or []
+            )
+            rows.extend(page)
+            if len(page) < page_size:
+                return rows
 
     except HTTPException:
         raise
