@@ -71,6 +71,8 @@ export default function CustomerPage() {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [catalogError, setCatalogError] = useState("");
+  const [hasMoreProducts, setHasMoreProducts] = useState(false);
+  const [loadingMoreProducts, setLoadingMoreProducts] = useState(false);
   const catalogRequestSequence = useRef(0);
   const catalogController = useRef<AbortController | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -133,7 +135,7 @@ export default function CustomerPage() {
     catalogController.current = controller;
     const sequence = ++catalogRequestSequence.current;
     const timeout = window.setTimeout(() => controller.abort(), 12000);
-    setLoadingCatalog(true); setCatalogError("");
+    setLoadingCatalog(true); setCatalogError(""); setHasMoreProducts(false); setLoadingMoreProducts(false);
     try {
       const params = new URLSearchParams({ sort, offset: "0", page_size: "48", available_only: String(availableOnly) });
       if (search) params.set("search", search);
@@ -166,13 +168,14 @@ export default function CustomerPage() {
       if (sequence !== catalogRequestSequence.current) return;
       if (!Array.isArray(catalog)) throw new Error("The catalog service returned an unexpected product response.");
       setProducts(catalog);
+      setHasMoreProducts(catalog.length === 48);
     } catch (err) {
       if (sequence !== catalogRequestSequence.current) return;
       setProducts([]);
       setCatalogError(controller.signal.aborted
-        ? "The catalog request timed out. Check that the local API is running, then try again."
+        ? "The catalog request timed out. The service may be starting; please try again."
         : err instanceof TypeError
-          ? "We couldn’t reach the catalog service. Check that the local API is running and allows this storefront to connect."
+          ? "We couldn’t reach the catalog service. Please try again in a moment."
           : err instanceof Error ? err.message : "The product catalog is temporarily unavailable. Check your connection and try again.");
     } finally {
       window.clearTimeout(timeout);
@@ -182,6 +185,38 @@ export default function CustomerPage() {
       }
     }
   }, [activityId, availableOnly, brandId, departmentId, request, search, sort]);
+
+  const loadMoreProducts = useCallback(async () => {
+    if (!hasMoreProducts || loadingCatalog || loadingMoreProducts) return;
+    const sequence = catalogRequestSequence.current;
+    setLoadingMoreProducts(true);
+    try {
+      const params = new URLSearchParams({
+        sort,
+        offset: String(products.length),
+        page_size: "48",
+        available_only: String(availableOnly),
+      });
+      if (search) params.set("search", search);
+      if (departmentId) params.set("department_id", departmentId);
+      if (activityId) params.set("activity_id", activityId);
+      if (brandId) params.set("brand_id", brandId);
+      const nextPage = await request<Product[]>(`/products/?${params.toString()}`, {}, false);
+      if (sequence !== catalogRequestSequence.current) return;
+      if (!Array.isArray(nextPage)) throw new Error("The catalog service returned an unexpected product response.");
+      setProducts((current) => {
+        const knownIds = new Set(current.map((product) => product.id));
+        return [...current, ...nextPage.filter((product) => !knownIds.has(product.id))];
+      });
+      setHasMoreProducts(nextPage.length === 48);
+    } catch (err) {
+      if (sequence === catalogRequestSequence.current) {
+        setNotice(err instanceof Error ? err.message : "More products could not be loaded. Please try again.");
+      }
+    } finally {
+      setLoadingMoreProducts(false);
+    }
+  }, [activityId, availableOnly, brandId, departmentId, hasMoreProducts, loadingCatalog, loadingMoreProducts, products.length, request, search, sort]);
 
   useEffect(() => {
     let active = true;
@@ -449,7 +484,8 @@ export default function CustomerPage() {
           <button className={styles.productImageButton} onClick={() => void openProduct(product)} aria-label={`View ${product.name}`}><div className={styles.productImage}>{product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/images/product-image-placeholder.svg"; }}/> : <span className={styles.imageFallback}>PG<span>SPORT</span></span>}<span className={styles.productBadge}>{product.product_variants.some((variant) => variant.available) ? "IN STOCK" : "SOLD OUT"}</span></div></button>
           <div className={styles.productCardInfo}><div><span className={styles.productBrand}>{product.brands?.name || product.departments?.name || "PROGEAR"}</span><button className={styles.wishIcon} onClick={() => void toggleWishlist(product)} aria-label={wishlist.some((item) => item.id === product.id) ? "Remove from wishlist" : "Add to wishlist"}>{wishlist.some((item) => item.id === product.id) ? "♥" : "♡"}</button></div><button className={styles.productName} onClick={() => void openProduct(product)}>{product.name}</button><span className={styles.productRating}>{product.total_reviews ? `★ ${Number(product.average_rating).toFixed(1)} · ${product.total_reviews} reviews` : "View details & reviews"}</span><strong>{product.product_variants?.length ? money(Math.min(...product.product_variants.map((variant) => Number(variant.price)))) : "View options"}</strong></div>
         </article>)}</div> : (search || departmentId || activityId || brandId || availableOnly) ? <div className={styles.emptyState}><img src="/images/empty-search.svg" alt=""/><h3>No products match these filters</h3><p>Try a different activity, department, brand, or search term.</p><button type="button" onClick={clearCatalogFilters}>Clear filters</button></div> : <div className={styles.emptyState}><img src="/images/empty-catalog.svg" alt=""/><h3>No active products to show</h3><p>The catalog is currently empty. Products will appear here when they are available.</p></div>}
-        <div className={styles.catalogFoot}>Showing up to 48 products. Checkout will recheck availability before confirming an order.</div>
+        {hasMoreProducts && !loadingCatalog && !catalogError && <button type="button" className={styles.secondaryButton} onClick={() => void loadMoreProducts()} disabled={loadingMoreProducts} aria-busy={loadingMoreProducts}>{loadingMoreProducts ? "Loading more products…" : "Load more products"}</button>}
+        <div className={styles.catalogFoot}>Showing {products.length} products. Checkout will recheck availability before confirming an order.</div>
       </section>
       <section className={styles.serviceBand}><div><span>01</span><strong>Find your fit</strong><p>Explore product details and variant options.</p></div><div><span>02</span><strong>Choose how you get it</strong><p>Delivery or Click & Collect, at checkout.</p></div><div><span>03</span><strong>Track your order</strong><p>See payment and fulfillment updates in your account.</p></div></section>
     </>}
