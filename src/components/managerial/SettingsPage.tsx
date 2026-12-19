@@ -220,6 +220,10 @@ export default function SettingsPage({ canUpdate = false }: { canUpdate?: boolea
 
       {error && !loadFailed && <div className="settings-state settings-error" role="alert"><strong>Settings request failed</strong><p>{error}</p></div>}
       {success && <div className="settings-state settings-success" role="status">{success}</div>}
+      <aside className="settings-readonly-note" aria-label="Data provenance">
+        <strong>Data provenance</strong>
+        <p>This academic environment uses synthetic operational records and is not connected to OmniSpace. Keep its records separate from production and central synchronization.</p>
+      </aside>
       {loading ? (
         <div className="settings-state" role="status" aria-live="polite">Loading business settings...</div>
       ) : loadFailed ? (
