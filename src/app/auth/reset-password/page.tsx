@@ -4,6 +4,15 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 
+// Capture recovery even when the SDK processes the link before React mounts.
+let recoveryUser: string | undefined;
+if (typeof window !== "undefined" && window.location.pathname === "/auth/reset-password") {
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY") recoveryUser = session?.user.id;
+    else if (event === "SIGNED_OUT" || session?.user.id !== recoveryUser) recoveryUser = undefined;
+  });
+}
+
 export default function ResetPasswordPage() {
   const [ready, setReady] = useState(false);
   const [hasSession, setHasSession] = useState(false);
@@ -14,15 +23,13 @@ export default function ResetPasswordPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    supabase.auth.getSession().then(({ data, error: sessionError }) => {
-      if (!active) return;
-      setHasSession(Boolean(data.session));
-      if (sessionError) setError(sessionError.message);
-      else if (!data.session) setError("This reset link is missing or expired. Request a new one from the sign-in page.");
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const valid = !!session && (event === "PASSWORD_RECOVERY" || session.user.id === recoveryUser);
+      setHasSession(valid);
+      if (event !== "SIGNED_OUT") setError(valid ? "" : "This reset link is missing or expired. Request a new one from the sign-in page.");
       setReady(true);
     });
-    return () => { active = false; };
+    return () => subscription.unsubscribe();
   }, []);
 
   async function updatePassword(event: FormEvent<HTMLFormElement>) {
@@ -34,9 +41,14 @@ export default function ResetPasswordPage() {
     }
     setSaving(true);
     try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session || data.session.user.id !== recoveryUser) throw new Error("Request a new reset link.");
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) throw updateError;
-      setComplete(true);
+      recoveryUser = undefined;
+      setPassword(""); setConfirmPassword(""); setComplete(true);
+      const { error: logoutError } = await supabase.auth.signOut({ scope: "local" });
+      if (logoutError) setError("Password updated. Please sign out manually.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to update your password.");
     } finally {
@@ -50,10 +62,11 @@ export default function ResetPasswordPage() {
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-700">ProGear account</p>
         <h1 className="mt-3 text-2xl font-bold text-slate-900">Reset your password</h1>
         {error && <div role="alert" className="mt-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
+        {ready && !complete && !hasSession && <Link href="/customer?account=1">Return to customer sign-in</Link>}
         {complete ? (
           <div className="mt-5 space-y-4 text-sm text-slate-600">
             <p>Your password has been updated.</p>
-            <div className="flex flex-wrap gap-3"><Link className="font-semibold text-blue-700 underline" href="/customer">Return to the shop</Link><Link className="font-semibold text-blue-700 underline" href="/managerial">Open staff sign-in</Link></div>
+            <div className="flex flex-wrap gap-3"><Link className="font-semibold text-blue-700 underline" href="/customer?account=1">Customer sign-in</Link><Link className="font-semibold text-blue-700 underline" href="/managerial">Open staff sign-in</Link></div>
           </div>
         ) : ready && hasSession && (
           <form onSubmit={updatePassword} className="mt-6 space-y-4">
