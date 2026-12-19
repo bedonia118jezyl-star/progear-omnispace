@@ -108,11 +108,16 @@ export default function POSPage() {
   }, [products, search, availableFor]);
   const locationUnavailable = locations.length === 0;
 
-  const subtotal = cart.reduce((sum, line) =>
-    sum + Number(line.variant.price) * line.quantity, 0);
+  // Match create_pos_sale: tax-exclusive prices, rounded once per sale.
+  const subtotalCents = cart.reduce((sum, line) =>
+    sum + Math.round(Number(line.variant.price) * 100) * line.quantity, 0);
+  const taxPercent = 12;
+  const taxCents = Math.round(subtotalCents * taxPercent / 100);
+  const totalCents = subtotalCents + taxCents;
   const cash = Number(amountTendered || 0);
+  const cashCents = Math.round(cash * 100);
   const canSubmit = cart.length > 0 && !!locationId &&
-    (paymentMethod !== "Cash" || cash >= subtotal);
+    (paymentMethod !== "Cash" || (Number.isFinite(cash) && cash === cashCents / 100 && cashCents >= totalCents));
 
   function addToCart(product: Product, variant: Variant) {
     setReceipt(null);
@@ -286,9 +291,10 @@ export default function POSPage() {
                 <input value={referenceNumber} onChange={(e) => setReferenceNumber(e.target.value)} placeholder="Reference number" disabled={locationUnavailable}
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100"/></label>
             )}
-            <div className="flex justify-between text-sm"><span className="text-slate-500">Subtotal</span><span>{money(subtotal)}</span></div>
-            <div className="flex justify-between text-lg font-bold"><span>Total</span><span>{money(subtotal)}</span></div>
-            {paymentMethod === "Cash" && amountTendered && <div className="flex justify-between text-sm"><span className="text-slate-500">Estimated change</span><span>{money(Math.max(0, cash - subtotal))}</span></div>}
+            <div className="flex justify-between text-sm"><span className="text-slate-500">Subtotal</span><span>{money(subtotalCents / 100)}</span></div>
+            <div className="flex justify-between text-sm"><span className="text-slate-500">Tax ({taxPercent}%)</span><span>{money(taxCents / 100)}</span></div>
+            <div className="flex justify-between text-lg font-bold"><span>Total</span><span>{money(totalCents / 100)}</span></div>
+            {paymentMethod === "Cash" && amountTendered && <div className="flex justify-between text-sm"><span className="text-slate-500">{cashCents < totalCents ? "Amount due" : "Estimated change"}</span><span>{money(Math.abs(cashCents - totalCents) / 100)}</span></div>}
             <button disabled={!canSubmit || submitting} onClick={completeSale}
               className="w-full rounded-xl bg-[#176b50] px-4 py-3 font-semibold text-white hover:bg-[#104c3b] disabled:cursor-not-allowed disabled:bg-slate-300">
               {submitting ? "Processing…" : "Complete sale"}
