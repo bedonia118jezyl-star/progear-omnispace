@@ -31,54 +31,47 @@ class FulfillmentUpdateRequest(BaseModel):
 def get_customer_orders(
     offset: int = Query(default=0, ge=0),
     page_size: int = Query(default=20, ge=1, le=100),
-    auth_user=Depends(get_current_user)
+    search: str = Query(default="", max_length=100),
+    status_filter: str = Query(default="", max_length=64),
+    sort: Literal["newest", "oldest"] = "newest",
+    auth_user=Depends(get_current_user),
 ):
     current_user = identify_customer(auth_user)
-
     if current_user["account_type"] != "customer":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only customer accounts can view customer orders."
-        )
-
+        raise HTTPException(status_code=403, detail="Only customers can view their orders.")
     try:
-        response = (
-            admin_supabase
-            .table("sales")
-            .select(
-                "id, order_number, status, payment_status, "
-                "payment_method, subtotal, discount, delivery_fee, "
-                "tax_amount, total_amount, fulfillment_method, "
-                "created_at"
-            )
-            .eq("customer_id", current_user["customer_id"])
-            .eq("sales_channel", "Online")
-            .order("created_at", desc=True)
-            .range(offset, offset + page_size)
-            .execute()
-        )
-        orders = response.data or []
-        has_more = len(orders) > page_size
-        orders = orders[:page_size]
-
-        return {
-            "message": "Order history retrieved successfully.",
-            "count": len(orders),
-            "offset": offset,
-            "page_size": page_size,
-            "has_more": has_more,
-            "orders": orders
-        }
-
+        ids = admin_supabase.rpc("customer_order_index", {
+            "p_customer_id": current_user["customer_id"], "p_search": search.strip(),
+            "p_status": status_filter, "p_sort": sort, "p_offset": offset,
+            "p_limit": page_size + 1,
+        }).execute().data or []
+        has_more = len(ids) > page_size
+        ids = ids[:page_size]
+        orders = []
+        if ids:
+            rows = admin_supabase.table("sales").select(
+                "id,order_number,status,payment_status,payment_method,subtotal,discount,"
+                "delivery_fee,tax_amount,total_amount,fulfillment_method,created_at,order_date,"
+                "fulfillment:order_fulfillments(status),payment:payment_transactions(status),"
+                "items:sale_items(id,variant_id,quantity,unit_price,subtotal,discount_amount,"
+                "variant:product_variants(id,sku,size,color,material,product:products(id,name,slug,image_url)))"
+            ).eq("customer_id", current_user["customer_id"]).eq("sales_channel","Online").in_("id",ids).execute().data or []
+            by_id = {o["id"]: o for o in rows}
+            for order_id in ids:
+                o = by_id.get(order_id)
+                if not o:
+                    continue
+                for key in ("payment","fulfillment"):
+                    if isinstance(o.get(key),list):
+                        o[key] = o[key][0] if o[key] else None
+                for item in o.get("items",[]):
+                    variant = item.get("variant") or {}
+                    item["product"] = variant.pop("product",None)
+                orders.append(o)
+        return {"orders":orders,"count":len(orders),"offset":offset,"page_size":page_size,"has_more":has_more}
     except Exception:
         logger.exception("Unable to retrieve customer order history.")
-
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Unable to retrieve order history."
-        )
-
-
+        raise HTTPException(status_code=500, detail="Unable to retrieve order history.")
 
 
 @router.get("/staff/queue")
@@ -213,7 +206,7 @@ def get_customer_order_details(
                 "id, order_number, status, payment_status, "
                 "payment_method, subtotal, discount, delivery_fee, "
                 "tax_rate, tax_amount, total_amount, "
-                "fulfillment_method, shipping_address, created_at"
+                "fulfillment_method, shipping_address, created_at, order_date"
             )
             .eq("id", sale_id)
             .eq("customer_id", current_user["customer_id"])
@@ -268,7 +261,7 @@ def get_customer_order_details(
                 product_response = (
                     admin_supabase
                     .table("products")
-                    .select("id, name, image_url")
+                    .select("id, name, slug, image_url")
                     .in_("id", product_ids)
                     .execute()
                 )
@@ -312,7 +305,7 @@ def get_customer_order_details(
             admin_supabase
             .table("order_fulfillments")
             .select(
-                "id, fulfillment_method, status, tracking_number, assigned_at, "
+                "id, location_id, fulfillment_method, status, tracking_number, assigned_at, "
                 "accepted_at, ready_at, shipped_at, completed_at, created_at"
             )
             .eq("sale_id", sale_id)
@@ -337,13 +330,40 @@ def get_customer_order_details(
 
             fulfillment_history = history_response.data or []
 
+        # All child records derive from the already owner-checked online sale.
+        location = None
+        if fulfillment and fulfillment.get("location_id"):
+            location_rows = admin_supabase.table("inventory_locations").select(
+                "id,name,code,address"
+            ).eq("id",fulfillment["location_id"]).limit(1).execute().data or []
+            location = location_rows[0] if location_rows else None
+        cancellations = admin_supabase.table("order_cancellations").select(
+            "id,status,reason,requested_at,processed_at"
+        ).eq("sale_id",sale_id).order("requested_at",desc=True).execute().data or []
+        returns = admin_supabase.table("returns").select(
+            "id,return_number,status,return_reason,return_date,refund_amount,approved_at"
+        ).eq("sale_id",sale_id).order("return_date",desc=True).execute().data or []
+        refunds = []
+        for field, records in (("return_id",returns),("cancellation_id",cancellations)):
+            if records:
+                refunds += admin_supabase.table("refund_transactions").select(
+                    "id,return_id,cancellation_id,amount,refund_method,status,reference_number,processed_at,created_at"
+                ).in_(field,[r["id"] for r in records]).execute().data or []
+        can_cancel = (
+            sale["status"] in ("Pending","Confirmed","Processing")
+            and fulfillment is not None
+            and fulfillment["status"] in ("Pending Store Acceptance","Ready to Pick & Pack")
+            and not any(r["status"] in ("Pending","Approved","Completed") for r in cancellations)
+        )
         return {
             "message": "Order details retrieved successfully.",
             "order": sale,
             "items": items,
             "payment": payment_response.data,
             "fulfillment": fulfillment,
-            "fulfillment_history": fulfillment_history
+            "fulfillment_history": fulfillment_history,
+            "location": location, "cancellations": cancellations, "returns": returns,
+            "refunds": refunds, "can_cancel":can_cancel
         }
 
     except HTTPException:

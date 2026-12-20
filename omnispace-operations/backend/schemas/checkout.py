@@ -33,3 +33,14 @@ class CheckoutRequest(BaseModel):
     )
 
     discount_code_id: PositiveInt | None = None
+
+# The new checkout is reviewed before confirmation. Legacy checkout stays compatible.
+from uuid import UUID
+from typing import Any
+
+class CheckoutQuoteRequest(CheckoutRequest):
+    discount_code: str | None = Field(default=None,max_length=100)
+
+class CheckoutConfirmRequest(CheckoutQuoteRequest):
+    attempt_id: UUID
+    expected: dict[str, Any]
