@@ -6,7 +6,7 @@ import css from "./reviews.module.css";
 
 type Rating = { n: number; mean: number };
 type Entry = { id: number; rating: number; review_text: string | null; created_at: string };
-type Published = Entry & { verified: boolean };
+type Published = Entry & { verified: boolean; management_reply?: string | null };
 type Purchase = { product_id: number; name: string; eligible: boolean; review: (Entry & { status: string }) | null };
 type State = {
   ratings?: Record<number, Rating>;
@@ -163,7 +163,10 @@ export function ProductReviews({id,signIn}:{id:number;signIn:()=>void}) {
       {visible.slice(0,limit).map(r=><article className={css.row} key={r.id}>
         <strong>ProGear customer</strong> {r.verified&&<span className={css.badge}>✓ Verified purchase</span>}
         <div className={css.meta}><span aria-label={r.rating+" out of 5 stars"}>{"★".repeat(r.rating)}{"☆".repeat(5-r.rating)}</span> · {date(r.created_at)}</div>
-        <p>{r.review_text}</p></article>)}
+        <p>{r.review_text}</p>
+        {r.management_reply && <aside style={{borderLeft:"3px solid #65923e",background:"#f2f7ed",padding:"12px",marginTop:12}}>
+          <strong>ProGear management</strong><p>{r.management_reply}</p>
+        </aside>}</article>)}
       {visible.length>limit&&<button type="button" onClick={()=>setLimit(n=>n+6)}>Show more reviews</button>}
     </>}
     <div className={css.row}><h4>Your review</h4>

@@ -67,7 +67,7 @@ const navigation: { heading: string; items: { label: string; icon: IconName }[] 
       { label: "Online Orders & Fulfillment", icon: "orders" },
       { label: "Payments & Refunds", icon: "payments" },
       { label: "Returns & Cancellations", icon: "returns" },
-      { label: "Reviews & Moderation", icon: "reviews" },
+      { label: "Reviews & Feedback", icon: "reviews" },
     ]
   },
   {
@@ -92,7 +92,7 @@ const navigationPermissions: Record<string, string[]> = {
     "returns.view",
     "orders.cancellations.view",
   ],
-  "Reviews & Moderation": ["reviews.view"],
+  "Reviews & Feedback": ["reviews.view"],
   "Customers": ["customers.view"],
   "Staff & Permissions": ["staff.view"],
   "Reports & Analytics": [
@@ -125,7 +125,7 @@ const pageDescriptions: Record<string, string> = {
   "Online Orders": "Manage incoming online orders and their fulfillment process.",
   "Payments & Refunds": "Review payment collection, payment status, and refunds.",
   "Returns & Cancellations": "Process customer return and cancellation requests.",
-  "Reviews & Moderation": "Review and moderate customer product feedback.",
+  "Reviews & Feedback": "Review and moderate customer product feedback.",
   "Customers": "Manage customer profiles, contact information, and purchase history.",
   "Staff & Permissions": "Manage staff accounts, roles, and access permissions.",
   "Reports & Analytics": "Review sales, inventory, purchasing, and business performance.",
@@ -929,7 +929,7 @@ export default function ManagerialApp({
             <OnlineOrdersPage permissions={staffUser.permissions} />
           ) : activePage === "Customers" ? (
             <CustomersPage permissions={staffUser.permissions} />
-          ) : activePage === "Reviews & Moderation" ? (
+          ) : activePage === "Reviews & Feedback" ? (
             <ReviewsPage permissions={staffUser.permissions} />
           ) : activePage === "Staff & Permissions" ? (
             <StaffPage permissions={staffUser.permissions} />
