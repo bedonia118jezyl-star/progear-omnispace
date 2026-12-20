@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
+import ProductArtwork from "../ProductArtwork";
 import { supabase } from "../../lib/supabase";
 
 const API_URL =
@@ -747,20 +748,7 @@ export default function ProductsPage({
                                         <tr key={product.id}>
                                             <td>
                                                 <div className="product-name-cell">
-                                                    {product.image_url ? (
-                                                        <Image
-                                                            src={product.image_url}
-                                                            alt=""
-                                                            width={37}
-                                                            height={37}
-                                                            unoptimized
-                                                            className="product-thumbnail"
-                                                        />
-                                                    ) : (
-                                                        <div className="product-thumbnail-placeholder">
-                                                            PG
-                                                        </div>
-                                                    )}
+                                                    <ProductArtwork product={product} className="product-thumbnail" />
                                                     <div>
                                                         <strong>{product.name}</strong>
                                                         <span>ID: {product.id}</span>
@@ -882,6 +870,7 @@ export default function ProductsPage({
                         ) : selectedProduct ? (
                             <>
                                 {canUpdate && <div className="mb-4 flex flex-wrap justify-end gap-2">{canManageLifecycle && <button type="button" onClick={() => void changeProductStatus(selectedProduct)} disabled={statusUpdating} className="rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-60">{statusUpdating ? "Updating…" : selectedProduct.is_active ? "Deactivate product" : "Reactivate product"}</button>}<button type="button" onClick={() => openEditForm(selectedProduct)} className="rounded-lg bg-[#176b50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104c3b]">Edit product</button></div>}
+                                <div className="mb-3 h-24 w-24"><ProductArtwork product={selectedProduct} className="h-full w-full" /></div>
                                 <div className="product-details-info">
                                     <p><strong>Product ID:</strong> {selectedProduct.id}</p>
                                     <p><strong>Slug:</strong> {selectedProduct.slug}</p>

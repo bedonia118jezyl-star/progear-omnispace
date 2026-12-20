@@ -17,13 +17,10 @@
 | `empty-catalog.svg`, `empty-search.svg` | Catalog empty-state illustrations | Original vector artwork authored for this project.
 | `src/app/icon.svg` | Browser favicon | Original ProGear monogram vector.
 
-Department photographs are optimized WebP. The 1254×1254 activity contact sheet is PNG and used as decorative CSS background imagery for four mapped activities; unknown activities receive a branded color fallback. Department and activity photography are editorial category imagery only and are not attached to individual product records. Product-specific image coverage remains unverified because the available product extract has no current image URLs or files; individual catalog product images are never synthesized by this change.
+Department photographs are optimized WebP and remain editorial category imagery.
 
-## Product image audit status
-
-Department images are category-level art, not product photography. A per-product coverage file is available at `omnispace-operations/handoff/PRODUCT_IMAGE_COVERAGE_INVENTORY_2026-12-15.csv`. It contains 203 product IDs/names from the available extract; active status, existing image URLs, and suitability remain unverified because the extract has no such fields and the staging base catalog is not loaded. No product imagery was fabricated or uploaded.
-
+## Product image coverage
+All 203 active staging-catalog products (IDs 4–206) have a distinct optimized WebP at `public/images/<original-slug>.webp`. Restored the exact original 203 Git blobs from prior image release `3d5aa49e213d4b08b7a73270efe5fb617a7d5474` / `fix/managerial-dashboard-access` without regeneration. The `src/components/ProductArtwork.tsx` allowlist resolves immutable product slugs and stable staging IDs for partial payloads. A nonempty manually uploaded `image_url` always takes precedence, with the original local artwork as a fallback if the uploaded URL fails.
 
 ## Activity image coverage
-
-The activity sheet contains four scenes: running, basketball, football/soccer, and strength/fitness training. Other activity names use a neutral branded background until suitable activity-specific artwork is approved. This visual grouping does not claim that products or inventory are available for an activity.
+All 48 dedicated `public/images/activity-*.webp` assets from release `e7b1fa1` are preserved unchanged. Product and activity imagery remain separate mappings. No database product records or storage policies are changed by this restoration.
