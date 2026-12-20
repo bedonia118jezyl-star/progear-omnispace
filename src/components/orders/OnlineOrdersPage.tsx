@@ -68,6 +68,7 @@ const dateTime = (value: string) =>
   new Date(value).toLocaleString("en-PH", {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: "Asia/Manila",
   });
 
 const statusStyle = (status: string) => {

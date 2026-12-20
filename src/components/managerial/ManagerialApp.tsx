@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import "./operations.css";
 import ProductsPage from "../products/ProductsPage";
 import { supabase } from "../../lib/supabase";
 import InventoryPage from "../inventory/InventoryPage";
@@ -59,10 +60,14 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
 const navigation: { heading: string; items: { label: string; icon: IconName }[] }[] = [
   { heading: "OVERVIEW", items: [{ label: "Dashboard", icon: "dashboard" }] },
   {
-    heading: "OPERATIONS", items: [
+    heading: "CATALOG & STOCK", items: [
       { label: "Products", icon: "products" },
       { label: "Inventory", icon: "inventory" },
       { label: "Suppliers & Purchasing", icon: "purchasing" },
+    ]
+  },
+  {
+    heading: "SALES & SERVICE", items: [
       { label: "Sales & POS", icon: "sales" },
       { label: "Online Orders & Fulfillment", icon: "orders" },
       { label: "Payments & Refunds", icon: "payments" },
@@ -133,8 +138,9 @@ const pageDescriptions: Record<string, string> = {
 };
 
 function Sidebar({
-  active, onNavigate, open, onClose, permissions,
+  active, onNavigate, open, onClose, permissions, account,
 }: {
+  account: StaffUser;
   active: string;
   onNavigate: (page: string) => void;
   open: boolean;
@@ -167,7 +173,7 @@ function Sidebar({
               <div className="nav-group" key={group.heading}>
                 <p className="nav-heading">{group.heading}</p>
                 {group.items.map((item) => (
-                  <button key={item.label}
+                  <button key={item.label} title={item.label} aria-label={item.label}
                     className={`nav-item ${active === item.label ? "nav-active" : ""}`}
                     aria-current={active === item.label ? "page" : undefined}
                     onClick={() => { onNavigate(item.label); onClose(); }}>
@@ -181,7 +187,7 @@ function Sidebar({
         </nav>
         <div className="sidebar-bottom">
           <div className="secure-icon"><Icon name="staff" size={17} /></div>
-          <div><strong>ProGear workspace</strong><span>Authorized access only</span></div>
+          <div><strong>{account.name}</strong><span>{account.role}</span><span>Authorized access only</span></div>
         </div>
       </aside>
     </>
@@ -481,7 +487,7 @@ function Dashboard({ onNavigate, permissions }: {
           <div className="eyebrow">WORKSPACE OVERVIEW</div>
           <h2>Dashboard</h2>
           <p className="page-subtitle">
-            Overview of recorded ProGear operations.
+            Sales, stock and payments · Manila time
           </p>
         </div>
         <div className="dashboard-header-actions">
@@ -515,7 +521,7 @@ function Dashboard({ onNavigate, permissions }: {
               : "Restricted"
           }
           loading={loading}
-          statusLabel={error ? "Data unavailable" : data.salesAccess ? "Backend report" : "Restricted by role"}
+          statusLabel={error ? "Data unavailable" : data.salesAccess ? "Sales report" : "Restricted by role"}
         />
         <MetricCard
           label="SALES TRANSACTIONS"
@@ -527,7 +533,7 @@ function Dashboard({ onNavigate, permissions }: {
               : "Restricted"
           }
           loading={loading}
-          statusLabel={error ? "Data unavailable" : data.salesAccess ? "Backend report" : "Restricted by role"}
+          statusLabel={error ? "Data unavailable" : data.salesAccess ? "Sales report" : "Restricted by role"}
         />
         <MetricCard
           label="ACTIVE PRODUCTS"
@@ -601,7 +607,7 @@ function Dashboard({ onNavigate, permissions }: {
                     }}
                   >
                     <div
-                      title={`₱${day.amount.toLocaleString("en-PH")}`}
+                      title={`₱${day.amount.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                       style={{
                         width: "100%",
                         maxWidth: "42px",
@@ -714,7 +720,7 @@ function Dashboard({ onNavigate, permissions }: {
                       {sale.order?.order_number ?? `Sale #${sale.sale_id}`}
                     </td>
                     <td style={{ padding: "12px" }}>
-                      {new Date(sale.paid_at ?? sale.created_at).toLocaleDateString("en-PH")}
+                      {new Date(sale.paid_at ?? sale.created_at).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" })}
                     </td>
                     <td style={{ padding: "12px" }}>
                       {sale.status ?? "Recorded"}
@@ -786,6 +792,7 @@ export default function ManagerialApp({
 }) {
 
   const [activePage, setActivePage] = useState("Dashboard");
+  const [compact, setCompact] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [workspaceSearch, setWorkspaceSearch] = useState("");
@@ -813,11 +820,25 @@ export default function ManagerialApp({
     return () => window.removeEventListener("keydown", handleWorkspaceKeys);
   }, []);
 
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const trigger = document.querySelector<HTMLButtonElement>(".operations .mobile-menu");
+    const desktop = window.matchMedia("(min-width: 981px)");
+    const closeDrawer = () => setSidebarOpen(false);
+    desktop.addEventListener("change", closeDrawer);
+    document.querySelector<HTMLButtonElement>(".operations .mobile-close")?.focus();
+    return () => {
+      desktop.removeEventListener("change", closeDrawer);
+      trigger?.focus({ preventScroll: true });
+    };
+  }, [sidebarOpen]);
+
   function navigateToPage(page: string) {
     const requiredPermissions = navigationPermissions[page] || [];
 
     if (hasPermission(staffUser.permissions, requiredPermissions)) {
       setActivePage(page);
+      window.scrollTo(0, 0);
       setSidebarOpen(false);
       setSearchOpen(false);
       setWorkspaceSearch("");
@@ -833,17 +854,23 @@ export default function ManagerialApp({
   }
 
   return (
-    <div className="app-shell">
+    <div className={compact ? "app-shell operations compact" : "app-shell operations"}>
       <Sidebar
+        account={staffUser}
         active={activePage}
         onNavigate={navigateToPage}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         permissions={staffUser.permissions}
       />
-      <div className="main-area">
+      <div className="main-area" inert={sidebarOpen}>
         <header className="topbar">
           <div className="topbar-left">
+            <button type="button" className="rail-toggle" aria-controls="managerial-navigation"
+              aria-expanded={!compact} aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
+              title={compact ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCompact(!compact)}>
+              <Icon name="menu" />
+            </button>
             <button className="mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Open navigation" aria-expanded={sidebarOpen} aria-controls="managerial-navigation"><Icon name="menu" /></button>
             <div className="breadcrumb"><span>ProGear PH</span><b>/</b><strong>{activePage}</strong></div>
           </div>
@@ -884,20 +911,20 @@ export default function ManagerialApp({
 
               <div className="account-text">
                 <strong>{staffUser.name}</strong>
-                <span>{staffUser.role} · ProGear workspace</span>
+                <span>{staffUser.role} · ProGear PH</span>
               </div>
 
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="ml-3 rounded-md border px-3 py-2 text-sm hover:bg-gray-100"
+                className="sign-out"
               >
                 Sign out
               </button>
             </div>
           </div>
         </header>
-        <main className="main-content">
+        <main className="main-content" aria-label={activePage}>
           {activePage === "Dashboard" ? (
             <Dashboard onNavigate={navigateToPage} permissions={staffUser.permissions} />
           ) : activePage === "Products" ? (

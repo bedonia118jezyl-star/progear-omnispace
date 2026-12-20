@@ -16,7 +16,7 @@ function money(value: number | string | null | undefined) {
   return new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(Number(value || 0));
 }
 function date(value?: string | null) {
-  return value ? new Date(value).toLocaleString() : "—";
+  return value ? new Date(value).toLocaleString("en-PH", {dateStyle:"medium", timeStyle:"short", timeZone:"Asia/Manila"}) : "—";
 }
 
 export default function PaymentsPage() {

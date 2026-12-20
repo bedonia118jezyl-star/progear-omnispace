@@ -8,7 +8,7 @@ const API = process.env.NEXT_PUBLIC_API_URL;
 type ReturnItem = { id:number; quantity:number; condition?:string|null; disposition_processed_at?:string|null; product?:{name:string}|null; variant?:{sku:string;size?:string|null;color?:string|null}|null; sale_item?:{id?:number;unit_price:number|string;subtotal:number|string}|null };
 type ReturnRow = { id:number; sale_id:number; return_number:string; return_date:string; approved_at?:string|null; reason?:string|null; status:string; refund_amount:number|string; notes?:string|null; sale?:{order_number?:string;payment_status?:string;total_amount?:number|string}; items:ReturnItem[] };
 const money=(v:number|string|undefined)=>new Intl.NumberFormat("en-PH",{style:"currency",currency:"PHP"}).format(Number(v||0));
-const when=(v:string)=>new Date(v).toLocaleString();
+const when=(v:string)=>new Date(v).toLocaleString("en-PH", {dateStyle:"medium", timeStyle:"short", timeZone:"Asia/Manila"});
 
 export default function ReturnsPage({ permissions = [] }: { permissions?: string[] }){
   const canView = permissions.includes("*") || permissions.includes("returns.view");

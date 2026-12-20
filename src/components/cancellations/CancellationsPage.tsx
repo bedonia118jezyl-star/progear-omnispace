@@ -28,7 +28,7 @@ type Cancellation = {
 };
 const money = (value: number | string | undefined) =>
   new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(Number(value || 0));
-const date = (value?: string | null) => value ? new Date(value).toLocaleString() : "—";
+const date = (value?: string | null) => value ? new Date(value).toLocaleString("en-PH", {dateStyle:"medium", timeStyle:"short", timeZone:"Asia/Manila"}) : "—";
 const refundMethods = ["Cash", "Card", "E-wallet", "Bank Transfer", "QR Payment", "Over-the-Counter", "Other"];
 
 export default function CancellationsPage({ permissions = [] }: { permissions?: string[] }) {

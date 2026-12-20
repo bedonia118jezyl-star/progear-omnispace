@@ -1146,7 +1146,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
                 {!productLoading && productReport && (
                     <>
                         <div className="reports-summary-grid">
-                            <article className="reports-metric"><span>Net units sold</span><strong>{productReport.summary.net_units_sold.toLocaleString()}</strong><small>Units sold less completed return quantities</small></article>
+                            <article className="reports-metric"><span>Net units sold</span><strong>{productReport.summary.net_units_sold.toLocaleString("en-PH")}</strong><small>Units sold less completed return quantities</small></article>
                             <article className="reports-metric"><span>Net merchandise sales</span><strong>{productReport.summary.net_merchandise_sales == null ? "Not tracked" : formatCurrency(productReport.summary.net_merchandise_sales)}</strong><small>After line discounts and completed returns</small></article>
                             <article className="reports-metric"><span>Discount allocation coverage</span><strong>{productReport.summary.discount_allocation_coverage_percent == null ? "—" : `${productReport.summary.discount_allocation_coverage_percent.toFixed(1)}%`}</strong><small>{productReport.summary.discount_allocated_lines} of {productReport.summary.sale_line_count} lines reconcile to order discounts</small></article>
                             <article className="reports-metric"><span>FIFO cost coverage</span><strong>{productReport.summary.cost_coverage_percent == null ? "—" : `${productReport.summary.cost_coverage_percent.toFixed(1)}%`}</strong><small>{productReport.summary.costed_sale_lines} of {productReport.summary.sale_line_count} sale lines fully costed</small></article>
@@ -1380,7 +1380,7 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
                                             {inventoryReport.recent_movements.map((movement) => (
                                                 <tr key={movement.id}>
                                                     <td>
-                                                        {new Date(movement.created_at).toLocaleString("en-PH")}
+                                                        {new Date(movement.created_at).toLocaleString("en-PH", {dateStyle:"medium", timeStyle:"short", timeZone:"Asia/Manila"})}
                                                     </td>
                                                     <td>{movement.product_name}</td>
                                                     <td>{movement.sku}</td>
@@ -1473,21 +1473,21 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
                             <div className="reports-metric">
                                 <span>Ordered Units</span>
                                 <strong>
-                                    {purchasingReport.summary.ordered_units.toLocaleString()}
+                                    {purchasingReport.summary.ordered_units.toLocaleString("en-PH")}
                                 </strong>
                             </div>
 
                             <div className="reports-metric">
                                 <span>Received Units</span>
                                 <strong>
-                                    {purchasingReport.summary.received_units.toLocaleString()}
+                                    {purchasingReport.summary.received_units.toLocaleString("en-PH")}
                                 </strong>
                             </div>
 
                             <div className="reports-metric">
                                 <span>Outstanding Units</span>
                                 <strong>
-                                    {purchasingReport.summary.outstanding_units.toLocaleString()}
+                                    {purchasingReport.summary.outstanding_units.toLocaleString("en-PH")}
                                 </strong>
                             </div>
 
@@ -1537,8 +1537,8 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
                                                 <tr key={status}>
                                                     <td>{status}</td>
                                                     <td>{summary.purchase_count}</td>
-                                                    <td>{summary.ordered_units.toLocaleString()}</td>
-                                                    <td>{summary.received_units.toLocaleString()}</td>
+                                                    <td>{summary.ordered_units.toLocaleString("en-PH")}</td>
+                                                    <td>{summary.received_units.toLocaleString("en-PH")}</td>
                                                     <td>{formatCurrency(summary.ordered_cost)}</td>
                                                     <td>{formatCurrency(summary.received_cost)}</td>
                                                 </tr>
@@ -1634,14 +1634,14 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
                             <div className="reports-metric">
                                 <span>Purchasing Customers</span>
                                 <strong>
-                                    {customerReport.summary.purchasing_customer_count.toLocaleString()}
+                                    {customerReport.summary.purchasing_customer_count.toLocaleString("en-PH")}
                                 </strong>
                             </div>
 
                             <div className="reports-metric">
                                 <span>Repeat Customers</span>
                                 <strong>
-                                    {customerReport.summary.repeat_customer_count.toLocaleString()}
+                                    {customerReport.summary.repeat_customer_count.toLocaleString("en-PH")}
                                 </strong>
                                 <small>Multiple paid orders within this reporting period</small>
                             </div>
@@ -1649,14 +1649,14 @@ export default function ReportsPage({ permissions = [] }: { permissions?: string
                             <div className="reports-metric">
                                 <span>New Customers</span>
                                 <strong>
-                                    {customerReport.summary.new_customer_count.toLocaleString()}
+                                    {customerReport.summary.new_customer_count.toLocaleString("en-PH")}
                                 </strong>
                             </div>
 
                             <div className="reports-metric">
                                 <span>Total Orders</span>
                                 <strong>
-                                    {customerReport.summary.total_orders.toLocaleString()}
+                                    {customerReport.summary.total_orders.toLocaleString("en-PH")}
                                 </strong>
                             </div>
 

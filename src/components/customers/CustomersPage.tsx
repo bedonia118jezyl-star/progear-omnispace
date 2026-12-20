@@ -342,7 +342,7 @@ export default function CustomersPage({ permissions }: Props) {
                   </td>
                   <td className="px-4 py-3">
                     {customer.created_at
-                      ? new Date(customer.created_at).toLocaleDateString()
+                      ? new Date(customer.created_at).toLocaleDateString("en-PH", {dateStyle:"medium", timeZone:"Asia/Manila"})
                       : "—"}
                   </td>
                   <td className="px-4 py-3">
@@ -501,7 +501,7 @@ export default function CustomersPage({ permissions }: Props) {
                           </td>
                           <td className="px-3 py-2">
                             {sale.created_at
-                              ? new Date(sale.created_at).toLocaleDateString()
+                              ? new Date(sale.created_at).toLocaleDateString("en-PH", {dateStyle:"medium", timeZone:"Asia/Manila"})
                               : "—"}
                           </td>
                         </tr>
@@ -529,7 +529,7 @@ export default function CustomersPage({ permissions }: Props) {
                 <p className="text-xs text-gray-500">Registered</p>
                 <p>
                   {selectedCustomer.created_at
-                    ? new Date(selectedCustomer.created_at).toLocaleDateString()
+                    ? new Date(selectedCustomer.created_at).toLocaleDateString("en-PH", {dateStyle:"medium", timeZone:"Asia/Manila"})
                     : "—"}
                 </p>
               </div>
