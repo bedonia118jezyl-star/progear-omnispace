@@ -5,11 +5,12 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Session } from "@supabase/supabase-js";
-import { availableQuantity, bagKey, pendingKey, quantityIssue, mergeLines, merchandiseSubtotal, removePurchased, validQuantity } from "./purchase-state";
+import { availableQuantity, bagKey, pendingKey, quantityIssue, mergeLines, merchandiseSubtotal, validQuantity, applyConfirmedPurchase } from "./purchase-state";
 import ProductArtwork from "../../components/ProductArtwork";
 import { customerSupabase as supabase } from "../../lib/customer-supabase";
 import styles from "./customer.module.css";
-import { ReviewProvider, MyReviews, ProductReviews, ProductRating, OrderReview } from "./Reviews";
+import { OrderHistory, OrderDetails, Totals, type OrderDetail, type Quote } from "./OrderExperience";
+import { ReviewProvider, MyReviews, ProductReviews, ProductRating } from "./Reviews";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
 const money = (value: number | string | null | undefined) =>
@@ -17,22 +18,28 @@ const money = (value: number | string | null | undefined) =>
 
 type Variant = { id: number; attributes?: Record<string,unknown> | null; sku?: string; size?: string | null; color?: string | null; material?: string | null; price: number; available?: boolean; available_quantity?: number; stock_quantity?: number };
 type Product = { id: number; name: string; created_at?: string; department_id?: number; brand_id?: number; slug?: string; description?: string | null; image_url?: string | null; brands?: { name?: string } | null; departments?: { name?: string } | null; product_variants: Variant[]; product_audiences?: Array<{ audience: string }>; product_activities?: Array<{ activity_id: number }>; average_rating?: number; total_reviews?: number };
-type Order = { id: number; order_number?: string; status: string; payment_status: string; payment_method: string; subtotal: number; discount: number; delivery_fee: number; tax_amount: number; total_amount: number; fulfillment_method: string; created_at: string };
-type OrderDetail = { order: Order & { shipping_address?: string }; items: Array<{ id: number; variant_id: number; quantity: number; unit_price: number; subtotal: number; discount_amount: number; product?: Product; variant?: Variant }>; payment?: { status: string; amount: number; expires_at?: string; payment_method: string } | null; fulfillment?: { status: string; tracking_number?: string | null; fulfillment_method: string } | null; fulfillment_history: Array<{ previous_status?: string; new_status: string; event_type: string; created_at: string }> };
 type CartLine = { variant_id: number; quantity: number; product: Product; variant: Variant };
 type PurchaseMode = "bag" | "buy-now";
 class RequestError extends Error {
   constructor(message:string,readonly status:number){super(message)}
 }
-function readBag(owner:string):CartLine[]{
-  try {
-    const value:unknown=JSON.parse(localStorage.getItem(bagKey(owner))||"[]");
-    if(!Array.isArray(value))return [];
-    return value.filter((line):line is CartLine=>!!line&&Number.isSafeInteger(line.variant_id)&&line.variant_id>0&&validQuantity(line.quantity)&&line.variant?.id===line.variant_id&&Number.isSafeInteger(line.product?.id));
-  } catch { return []; }
+type CheckoutBody={items:{variant_id:number;quantity:number}[];fulfillment_method:string;payment_method:string;shipping_address:string|null;discount_code:string|null};
+type PendingAttempt={attempt_id:string;mode:PurchaseMode;body:CheckoutBody&{expected:Quote;attempt_id:string}};
+function readEnvelope(owner:string):{lines:CartLine[];applied:string[]}{
+  try{
+    const value=JSON.parse(localStorage.getItem(bagKey(owner))||"[]");
+    const raw=Array.isArray(value)?value:value?.lines;
+    const lines=Array.isArray(raw)?raw.filter((line):line is CartLine=>!!line&&Number.isSafeInteger(line.variant_id)&&line.variant_id>0&&validQuantity(line.quantity)&&line.variant?.id===line.variant_id&&Number.isSafeInteger(line.product?.id)):[];
+    const applied=Array.isArray(value?.applied)?value.applied.filter((x:unknown)=>typeof x==="string"):[];
+    return {lines,applied};
+  }catch{return {lines:[],applied:[]}}
 }
+function readBag(owner:string){return readEnvelope(owner).lines}
 function persistBag(owner:string,lines:CartLine[]){
-  try{localStorage.setItem(bagKey(owner),JSON.stringify(lines))}catch{/* In-memory bag remains usable. */}
+  try{localStorage.setItem(bagKey(owner),JSON.stringify({lines,applied:readEnvelope(owner).applied}))}catch{/* In-memory bag remains usable. */}
+}
+function readAttempt(owner:string):PendingAttempt|null{
+  try{const x=JSON.parse(localStorage.getItem(pendingKey(owner))||"null");return x?.attempt_id&&x?.body?.attempt_id===x.attempt_id&&Array.isArray(x.body.items)?x:null}catch{return null}
 }
 type Section = "shop" | "wishlist" | "orders" | "account" | "rewards" | "reviews";
 const facets = ["size","color","material"] as const;
@@ -221,8 +228,14 @@ export default function CustomerPage() {
   const [profile, setProfile] = useState<{ id: number; full_name: string; email: string; phone?: string | null; address?: string | null } | null>(null);
   const [profileForm, setProfileForm] = useState({ full_name: "", phone: "", address: "" });
   const [profileNotice, setProfileNotice] = useState("");
-  const [orders, setOrders] = useState<Order[]>([]);
   const [orderDetail, setOrderDetail] = useState<OrderDetail | null>(null);
+  const [orderLoading,setOrderLoading]=useState(false);
+  const [orderError,setOrderError]=useState("");
+  const [confirmation,setConfirmation]=useState(false);
+  const [quoteState,setQuoteState]=useState<{key:string;quote:Quote}|null>(null);
+  const [discountInput,setDiscountInput]=useState("");
+  const [quoteBusy,setQuoteBusy]=useState(false);
+  const orderSeq=useRef(0);
   const [wishlist, setWishlist] = useState<Product[]>([]);
   const [wishStatus,setWishStatus]=useState("loading");
   const [wishRetry,retryWishlist]=useState(0);
@@ -269,7 +282,7 @@ export default function CustomerPage() {
       setSelectedIds(continuation==="bag"?[]:lines.map(line=>line.variant_id));
       setCheckoutMessage("");setBagMessage(continuation==="bag"?"Signed in. Review and select the items you want to purchase.":"");
       try{setCheckoutUncertain(!!localStorage.getItem(pendingKey(next)))}catch{setCheckoutUncertain(false)}
-      setProfile(null);setProfileForm({full_name:"",phone:"",address:""});setOrders([]);setOrderDetail(null);setWishlist([]);setWishStatus("loading");setLoyalty(null);setLoyaltyTransactions([]);
+      orderSeq.current++;setQuoteState(null);setDiscountInput("");setConfirmation(false);setOrderLoading(false);setOrderError("");setProfile(null);setProfileForm({full_name:"",phone:"",address:""});setOrderDetail(null);setWishlist([]);setWishStatus("loading");setLoyalty(null);setLoyaltyTransactions([]);
       setCheckoutForm({fulfillment_method:"Delivery",payment_method:"COD",shipping_address:""});
       if(continuation){setPurchaseMode(continuation);setCartOpen(true)}
       else{setBuyNow(null);setPurchaseMode("bag");setCartOpen(false)}
@@ -379,19 +392,18 @@ export default function CustomerPage() {
   },[request,token,wishRetry]);
 
   const loadAccountData = useCallback(async () => {
-    if (!token) { setWishStatus("loading"); setProfile(null); setOrders([]); setWishlist([]); setLoyalty(null); return; }
+    if (!token) { setWishStatus("loading"); setProfile(null);  setWishlist([]); setLoyalty(null); return; }
     const owner=ownerRef.current;
     try {
-      const [profileData, ordersData, loyaltyData, transactionsData] = await Promise.all([
+      const [profileData, loyaltyData, transactionsData] = await Promise.all([
         request<{ id: number; full_name: string; email: string; phone?: string | null; address?: string | null }>("/customers/me"),
-        request<{ orders: Order[] }>("/orders/?offset=0&page_size=50"),
         request<{ account: { points_balance: number; points_debt?: number }; redemption_value: number }>("/loyalty/account"),
         request<{ items: Array<{ transaction_type: string; points_change: number; description?: string; created_at: string }> }>("/loyalty/transactions"),
       ]);
       if(ownerRef.current!==owner)return;
       setProfile(profileData); setProfileForm({ full_name: profileData.full_name || "", phone: profileData.phone || "", address: profileData.address || "" });
       setCheckoutForm((current) => ({ ...current, shipping_address: current.shipping_address || profileData.address || "" }));
-      setOrders(ordersData.orders || []);
+      
       setLoyalty({ ...loyaltyData.account, redemption_value: loyaltyData.redemption_value }); setLoyaltyTransactions(transactionsData.items || []);
     } catch (err) { if(ownerRef.current===owner)setNotice(err instanceof Error ? err.message : "Unable to load your account."); }
   }, [request, token]);
@@ -405,8 +417,13 @@ export default function CustomerPage() {
   const cartTotal=merchandiseSubtotal(cart);
   const checkoutLines=purchaseMode==="buy-now"?(buyNow?[buyNow]:[]):cart.filter(line=>selectedIds.includes(line.variant_id));
   const checkoutSubtotal=merchandiseSubtotal(checkoutLines);
+  const checkoutBody:CheckoutBody={items:checkoutLines.map(({variant_id,quantity})=>({variant_id,quantity})).sort((a,b)=>a.variant_id-b.variant_id),fulfillment_method:checkoutForm.fulfillment_method,payment_method:checkoutForm.payment_method,shipping_address:checkoutForm.fulfillment_method==="Delivery"?checkoutForm.shipping_address.trim():null,discount_code:discountInput.trim()||null};
+  const quoteKey=JSON.stringify(checkoutBody);
+  const quote=quoteState?.key===quoteKey?quoteState.quote:null;
+  const detailsDisabled=checkoutBusy||quoteBusy||checkoutUncertain;
+
   const drawerLines=purchaseMode==="buy-now"?(buyNow?[buyNow]:[]):cart;
-  const purchaseDisabled=!cartReady||bagBusy||checkoutBusy;
+  const purchaseDisabled=!cartReady||bagBusy||checkoutBusy||quoteBusy;
   const detailIssue=selectedVariant?quantityIssue(selectedVariant,Number(detailQuantity)):"Choose a variant first.";
   const categoryNames = useMemo(() => {
     const actual = departments.slice(0, 8);
@@ -488,7 +505,7 @@ export default function CustomerPage() {
   async function signOut() {
     const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) { setNotice(error.message || "Unable to sign out. Please try again."); return; }
-    setSection("shop"); setOrderDetail(null); setNotice("You have signed out.");
+    clearOrderRoute();setSection("shop"); setOrderDetail(null); setNotice("You have signed out.");
   }
 
   async function freshProduct(id:number){
@@ -508,6 +525,7 @@ export default function CustomerPage() {
   function finishAction(){bagLock.current=false;setBagBusy(false)}
   function closeBag(){
     if(checkoutLock.current||bagLock.current)return;
+    setQuoteState(null);setDiscountInput("");
     pendingAuth.current=null;setCartOpen(false);setBuyNow(null);setPurchaseMode("bag");setCheckoutMessage("");setBagMessage("");
   }
   function signInForPurchase(mode:PurchaseMode){
@@ -561,7 +579,8 @@ export default function CustomerPage() {
   }
   function openBag(){
     if(!cartReady||checkoutLock.current||bagLock.current)return;
-    setBuyNow(null);setPurchaseMode("bag");setCartOpen(true);setCheckoutMessage("");setMobileMenuOpen(false);
+    setBuyNow(null);setPurchaseMode("bag");setCartOpen(true);setCheckoutMessage("");setQuoteState(null);setDiscountInput("");
+    const owner=ownerRef.current;if(owner){try{setCheckoutUncertain(!!localStorage.getItem(pendingKey(owner)))}catch{/* Storage unavailable. */}}setMobileMenuOpen(false);
     void refreshBag();
   }
   function removeLine(id:number){
@@ -633,73 +652,129 @@ export default function CustomerPage() {
     finally { setBusy(false); }
   }
 
-  async function placeOrder(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if(checkoutLock.current||bagLock.current||!cartReady||checkoutUncertain)return;
-    const owner=ownerRef.current;
-    if(!token||!owner||owner==="guest"){signInForPurchase(purchaseMode);return}
-    try{if(localStorage.getItem(pendingKey(owner))){setCheckoutUncertain(true);return}}catch{/* In-memory lock remains. */}
-    if(!checkoutLines.length){setCheckoutMessage("Select at least one item to checkout.");return}
-    if(checkoutLines.length>100){setCheckoutMessage("Checkout supports up to 100 distinct variants at once.");return}
-    const submitted=checkoutLines;
-    const mode=purchaseMode;
-    checkoutLock.current=true;setCheckoutBusy(true);setCheckoutMessage("");setBagMessage("");
-    let dispatched=false;
-    try {
-      await request("/customers/me");
-      const fresh=await Promise.all(submitted.map(async line=>freshLine(await freshProduct(line.product.id),line.variant_id,line.quantity)));
-      if(ownerRef.current!==owner)return;
-      if(mode==="buy-now")setBuyNow(fresh[0]);
-      else writeCart(owner,cartRef.current.map(line=>fresh.find(item=>item.variant_id===line.variant_id)??line));
-      if(fresh.some((line,index)=>Number(line.variant.price)!==Number(submitted[index].variant.price))){
-        setCheckoutMessage("Prices changed. Review the updated merchandise subtotal, then place the order.");return;
-      }
-      // Synchronous lock prevents duplicate clicks. Persist an in-flight marker so a
-      // reload or uncertain network result cannot silently trigger a second order.
-      try{
-        if(localStorage.getItem(pendingKey(owner))){setCheckoutUncertain(true);return}
-        localStorage.setItem(pendingKey(owner),"pending");
-      }catch{/* Synchronous lock still protects this tab. */}
-      dispatched=true;
-      const result = await request<{ order: { sale_id: number; order_number?: string; subtotal?: number; discount?: number; delivery_fee?: number; tax_amount?: number; total_amount: number }; payment?: { simulation: boolean; payment_flow: string } | null }>("/checkout/", { method: "POST", body: JSON.stringify({ items: fresh.map(({ variant_id, quantity }) => ({ variant_id, quantity })), fulfillment_method: checkoutForm.fulfillment_method, payment_method: checkoutForm.payment_method, shipping_address: checkoutForm.fulfillment_method === "Delivery" ? checkoutForm.shipping_address || profileForm.address : null }) });
-      if(!result.order?.sale_id||!Number.isFinite(Number(result.order.total_amount)))throw Error("Order confirmation was incomplete.");
-      // A confirmed Buy Now order never consumes saved-bag lines, even with the same SKU.
-      if(ownerRef.current===owner){
-        if(mode==="bag"){
-          writeCart(owner,removePurchased(cartRef.current,fresh));
-          setSelectedIds(ids=>ids.filter(id=>!fresh.some(line=>line.variant_id===id)));
-        }
-        setBuyNow(null);setPurchaseMode("bag");setCartOpen(false);
-        setNotice(`Order ${result.order.order_number||`#${result.order.sale_id}`} placed. Confirmed total ${money(result.order.total_amount)}.`);
-        setCheckoutMessage("");setOrderDetail(null);setSection("orders");
-        void loadAccountData();
-      }else if(mode==="bag"){
-        // If a session changed during a successful request, reconcile only that original owner's stored bag.
-        persistBag(owner,removePurchased(readBag(owner),fresh));
-      }
-      try{localStorage.removeItem(pendingKey(owner))}catch{/* Order is confirmed; never resubmit automatically. */}
+  async function reviewCheckout(){
+    if(checkoutLock.current||bagLock.current||!token||checkoutUncertain||quoteBusy)return;
+    if(!checkoutLines.length||checkoutLines.length>100){setCheckoutMessage("Select 1 to 100 variants.");return}
+    if(checkoutBody.fulfillment_method==="Delivery"&&(checkoutBody.shipping_address||"").length<10){setCheckoutMessage("Enter a complete delivery address with street, barangay, city and province.");return}
+    const owner=ownerRef.current;const key=quoteKey;
+    setQuoteBusy(true);setCheckoutMessage("");setQuoteState(null);
+    try{
+      const result=await request<Quote>("/checkout/quote",{method:"POST",body:JSON.stringify(checkoutBody)});
+      if(ownerRef.current===owner){setQuoteState({key,quote:result});setCheckoutMessage(result.discount_code?"Discount applied. Review your final total.":"Review your final total before placing the order.")}
+    }catch(err){if(ownerRef.current===owner)setCheckoutMessage(err instanceof Error?err.message:"Unable to review checkout.")}
+    finally{setQuoteBusy(false)}
+  }
+  function orderRoute(id:number,confirm=false){
+    window.history.replaceState(null,"",window.location.pathname+window.location.search+"#"+(confirm?"confirmation-":"order-")+id);
+  }
+  function clearOrderRoute(){if(/^#(?:confirmation|order)-[0-9]+$/.test(window.location.hash))window.history.replaceState(null,"",window.location.pathname+window.location.search)}
+  async function showOrder(orderId:number,confirm=false,updateRoute=true){
+    const owner=ownerRef.current;const seq=++orderSeq.current;setSection("orders");setOrderLoading(true);setOrderError("");setOrderDetail(null);setConfirmation(confirm);
+    if(updateRoute)orderRoute(orderId,confirm);
+    try{const data=await request<OrderDetail>("/orders/"+orderId);if(ownerRef.current===owner&&seq===orderSeq.current)setOrderDetail(data)}
+    catch(err){if(ownerRef.current===owner&&seq===orderSeq.current)setOrderError(err instanceof Error?err.message:"Unable to load order details.")}
+    finally{if(ownerRef.current===owner&&seq===orderSeq.current)setOrderLoading(false)}
+  }
+  async function refreshOrder(){
+    if(!orderDetail)return;
+    const owner=ownerRef.current;const id=orderDetail.order.id;const seq=orderSeq.current;
+    try{const data=await request<OrderDetail>("/orders/"+id);if(ownerRef.current===owner&&seq===orderSeq.current)setOrderDetail(data)}
+    catch(err){if(ownerRef.current===owner)setNotice(err instanceof Error?err.message:"Unable to refresh order.")}
+  }
+  function allOrders(){orderSeq.current++;clearOrderRoute();setOrderDetail(null);setConfirmation(false);setOrderError("");setOrderLoading(false);setSection("orders")}
+  function finishConfirmed(owner:string,attempt:PendingAttempt,saleId:number){
+    // Write bag + applied-attempt marker together: recovery after refresh cannot
+    // consume the same selected quantities twice. Buy Now never removes bag items.
+    const next=applyConfirmedPurchase(readEnvelope(owner),attempt.body.items,attempt.attempt_id,attempt.mode);
+    localStorage.setItem(bagKey(owner),JSON.stringify(next));
+    localStorage.removeItem(pendingKey(owner));
+    if(ownerRef.current===owner){
+      cartRef.current=next.lines;setCart(next.lines);setSelectedIds(ids=>ids.filter(id=>!attempt.body.items.some(i=>i.variant_id===id)||attempt.mode==="buy-now"));
+      setBuyNow(null);setPurchaseMode("bag");setCartOpen(false);setQuoteState(null);setDiscountInput("");setCheckoutUncertain(false);setCheckoutMessage("");
+      void showOrder(saleId,true);void loadAccountData();
+    }
+  }
+  async function sendAttempt(owner:string,attempt:PendingAttempt){
+    try{
+      const result=await request<{order:{sale_id:number}}>("/checkout/confirm",{method:"POST",body:JSON.stringify(attempt.body)});
+      if(!result.order?.sale_id)throw Error("Order result could not be confirmed.");
+      finishConfirmed(owner,attempt,result.order.sale_id)
     }catch(err){
-      const definiteFailure=!dispatched||(err instanceof RequestError&&[400,401,403,404,409,422,429].includes(err.status));
-      if(dispatched&&definiteFailure){try{localStorage.removeItem(pendingKey(owner))}catch{/* Preserve bag. */}}
-      if(ownerRef.current===owner){
-        setCheckoutUncertain(!definiteFailure);
-        setCheckoutMessage(definiteFailure?(err instanceof Error?err.message:"Checkout could not be completed."):"The order result could not be confirmed. Your bag is preserved. Check order history before trying again.");
+      const rejected=err instanceof RequestError&&[400,409,422].includes(err.status)&&!err.message.includes("does not match the original");
+      // A known DB validation rejection rolls back; other failures must retain
+      // the exact request and key so retry/recovery cannot create a second sale.
+      if(rejected){
+        try{localStorage.removeItem(pendingKey(owner))}catch{/* Preserve unresolved marker if storage failed. */}
+        if(ownerRef.current===owner){setCheckoutUncertain(false);setQuoteState(null);setCheckoutMessage(err.message)}
+      }else if(ownerRef.current===owner){setCheckoutUncertain(true);setCheckoutMessage("The order result is not confirmed yet. Retry the same checkout to check its outcome. Your bag remains saved.")}
+    }
+  }
+  async function placeOrder(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(checkoutLock.current||bagLock.current||!cartReady||!quote||checkoutUncertain)return;
+    const owner=ownerRef.current;if(!token||!owner||owner==="guest"){signInForPurchase(purchaseMode);return}
+    checkoutLock.current=true;setCheckoutBusy(true);setCheckoutMessage("");
+    try{
+      const submit=async()=>{
+        if(ownerRef.current!==owner)return;
+        const existing=localStorage.getItem(pendingKey(owner));
+        if(existing){setCheckoutUncertain(true);setCheckoutMessage("Resolve your previous checkout before placing another order.");return}
+        const attempt_id=crypto.randomUUID();
+        const attempt:PendingAttempt={attempt_id,mode:purchaseMode,body:{...checkoutBody,expected:quote,attempt_id}};
+        localStorage.setItem(pendingKey(owner),JSON.stringify(attempt));
+        setCheckoutUncertain(true);
+        await sendAttempt(owner,attempt);
+      };
+      // Cross-tab locking where supported; same durable key survives refresh/retry.
+      if(navigator.locks)await navigator.locks.request("progear-checkout:"+owner,submit);
+      else await submit();
+    }catch{if(ownerRef.current===owner)setCheckoutMessage("Checkout needs browser storage to protect against duplicate orders. Please enable storage and try again.")}
+    finally{checkoutLock.current=false;setCheckoutBusy(false)}
+  }
+  async function recoverAttempt(retry=false){
+    const owner=ownerRef.current;if(!owner||!token||checkoutLock.current)return;
+    const attempt=readAttempt(owner);
+    if(!attempt){setCheckoutMessage("A previous version left a checkout pending. Review order history before requesting assistance.");return}
+    checkoutLock.current=true;setCheckoutBusy(true);
+    try{
+      const resolve=async()=>{
+        const current=readAttempt(owner);
+        if(!current||current.attempt_id!==attempt.attempt_id)return;
+        const found=await request<{order:{sale_id:number}|null}>("/checkout/attempts/"+current.attempt_id);
+        if(found.order?.sale_id)finishConfirmed(owner,current,found.order.sale_id);
+        else if(retry)await sendAttempt(owner,current);
+        else if(ownerRef.current===owner)setCheckoutMessage("This checkout has not been confirmed yet. Retry the original request to safely continue.")
+      };
+      if(navigator.locks)await navigator.locks.request("progear-checkout:"+owner,resolve);else await resolve()
+    }catch(err){if(ownerRef.current===owner)setCheckoutMessage(err instanceof Error?err.message:"Unable to check the previous checkout.")}
+    finally{checkoutLock.current=false;setCheckoutBusy(false)}
+  }
+  useEffect(()=>{
+    if(!token||!cartReady)return;
+    const match=window.location.hash.match(/^#(confirmation|order)-([0-9]+)$/);
+    if(match){void showOrder(Number(match[2]),match[1]==="confirmation",false)}
+    // A reload checks the durable attempt rather than placing a new order.
+    const owner=ownerRef.current;if(owner&&readAttempt(owner))void recoverAttempt(false);
+    // Run only when authenticated owner is initialized. The request captures its session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[token,cartReady]);
+  async function buyAgain(detail:OrderDetail){
+    const owner=startAction();if(!owner)return;
+    const added:CartLine[]=[];const skipped:string[]=[];
+    try{
+      for(const item of detail.items){
+        try{
+          if(!item.product)throw Error("Product unavailable");
+          const product=await freshProduct(item.product.id);
+          const existing=cartRef.current.find(line=>line.variant_id===item.variant_id);
+          const checked=freshLine(product,item.variant_id,item.quantity+(existing?.quantity??0));
+          added.push({...checked,quantity:item.quantity});
+        }catch{skipped.push(item.product?.name||"Unavailable item")}
       }
-    }finally{checkoutLock.current=false;setCheckoutBusy(false)}
-  }
-  function reviewOrderHistory(){
-    if(checkoutLock.current)return;
-    setCartOpen(false);setSection("orders");setOrderDetail(null);void loadAccountData();
-  }
-  function acknowledgeCheckout(){
-    const owner=ownerRef.current;if(!owner)return;
-    try{localStorage.removeItem(pendingKey(owner))}catch{/* In-memory acknowledgement. */}
-    setCheckoutUncertain(false);setCheckoutMessage("Review the selected items before retrying.");
-  }
-
-  async function showOrder(orderId: number) {
-    try { const data = await request<OrderDetail>(`/orders/${orderId}`); setOrderDetail(data); }
-    catch (err) { setNotice(err instanceof Error ? err.message : "Unable to load order details."); }
+      if(ownerRef.current!==owner)return;
+      if(added.length){writeCart(owner,mergeLines(cartRef.current,added));setSelectedIds(added.map(l=>l.variant_id));setPurchaseMode("bag");setBuyNow(null);setQuoteState(null);setDiscountInput("");setCartOpen(true);setBagMessage(skipped.length?"Added available items at today's price. Not added: "+skipped.join(", "):"Items added at current prices. Review your bag before checkout.")}
+      else setNotice("The purchased variants are not currently available. Explore alternatives in the shop.")
+    }finally{finishAction()}
   }
 
   const sectionTitle: Record<Section, string> = { shop: "Find your next favorite", wishlist: "Your saved gear", orders: "Orders & delivery", account: "Your account", rewards: "ProGear Rewards", reviews: "My Reviews" };
@@ -714,6 +789,7 @@ export default function CustomerPage() {
   }
 
   function goToSection(nextSection: Section) {
+    clearOrderRoute();orderSeq.current++;setOrderLoading(false);setOrderError("");setConfirmation(false);
     setSection(nextSection);
     setOrderDetail(null);
     window.scrollTo({top:0});
@@ -753,14 +829,14 @@ export default function CustomerPage() {
     <header className={styles.header}>
       <Link href="/customer" className={styles.logo} aria-label="ProGear home"><span className={styles.logoMark}><img src="/images/progear-mark.svg" alt="" /></span><span><strong>PROGEAR</strong><small>PH SPORTS CENTER</small></span></Link>
       <nav className={styles.nav} aria-label="Customer navigation">
-        <button className={section === "shop" ? styles.navActive : ""} onClick={() => { setSection("shop"); setOrderDetail(null); }}>Shop</button>
-        <button className={section === "wishlist" ? styles.navActive : ""} onClick={() => { setSection("wishlist"); setOrderDetail(null); }}>Wishlist</button>
-        {token && <button className={section === "orders" ? styles.navActive : ""} onClick={() => { setSection("orders"); setOrderDetail(null); }}>Orders</button>}
+        <button className={section === "shop" ? styles.navActive : ""} onClick={() => goToSection("shop")}>Shop</button>
+        <button className={section === "wishlist" ? styles.navActive : ""} onClick={() => goToSection("wishlist")}>Wishlist</button>
+        {token && <button className={section === "orders" ? styles.navActive : ""} onClick={allOrders}>Orders</button>}
       </nav>
       <div className={styles.headerActions}>
         <button type="button" className={styles.searchButton} onClick={openProductSearch} aria-label="Search products" title="Search products">⌕</button>
         <button type="button" className={styles.mobileMenuToggle} onClick={() => setMobileMenuOpen((open) => !open)} aria-label={mobileMenuOpen ? "Close menu" : "Open menu"} aria-expanded={mobileMenuOpen} aria-controls="customer-mobile-menu">{mobileMenuOpen ? "×" : "☰"}</button>
-        <button className={styles.accountButton} onClick={() => setSection("account")} aria-label="Account">{token ? (profile?.full_name?.slice(0, 1).toUpperCase() || "A") : "Sign in"}</button>
+        <button className={styles.accountButton} onClick={() => goToSection("account")} aria-label="Account">{token ? (profile?.full_name?.slice(0, 1).toUpperCase() || "A") : "Sign in"}</button>
         {token && <button className={styles.rewardButton} onClick={() => setSection("rewards")}>Rewards</button>}
         <button className={styles.bagButton} onClick={openBag} disabled={!cartReady||checkoutBusy||bagBusy} aria-label={`Shopping bag, ${cartCount} items`}>Bag <span>{cartCount}</span></button>
       </div>
@@ -773,6 +849,7 @@ export default function CustomerPage() {
       {token && <button type="button" aria-current={section === "rewards" ? "page" : undefined} onClick={() => goToSection("rewards")}>Rewards</button>}
     </nav>
 
+    {checkoutUncertain&&token&&!cartOpen&&<div className={styles.pendingBanner}><span>A checkout is awaiting confirmation.</span><button type="button" onClick={()=>void recoverAttempt(true)} disabled={checkoutBusy}>Check / retry checkout</button></div>}
     {notice && <div className={styles.toast} role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss">×</button></div>}
 
     {section === "shop" && <>
@@ -844,7 +921,7 @@ export default function CustomerPage() {
       </form></div> : <div className={styles.profileLayout}><form className={styles.profileCard} onSubmit={saveProfile}><div className={styles.cardHeader}><div><span className={styles.kicker}>PROFILE DETAILS</span><h2>Personal information</h2></div><button type="button" className={styles.textButton} onClick={() => void signOut()}>Sign out</button></div><label>Full name<input required value={profileForm.full_name} onChange={(event) => setProfileForm({ ...profileForm, full_name: event.target.value })}/></label><label>Email address<input value={profile?.email || email} readOnly/><small>Email changes are managed through your verified sign-in identity.</small></label><label>Phone<input type="tel" value={profileForm.phone} onChange={(event) => setProfileForm({ ...profileForm, phone: event.target.value })}/></label><label>Default delivery address<textarea rows={3} value={profileForm.address} onChange={(event) => setProfileForm({ ...profileForm, address: event.target.value })}/></label>{profileNotice && <div className={styles.formNotice}>{profileNotice}</div>}<button className={styles.primaryButton} disabled={busy}>{busy ? "Saving…" : "Save profile"}</button></form><div className={styles.profileAside}><button type="button" className={styles.primaryButton} onClick={()=>goToSection("reviews")}>My Reviews</button><div className={styles.pointsCard}><span>YOUR POINTS</span><strong>{loyalty?.points_balance ?? "—"}</strong><p>Current rewards balance</p><button onClick={() => setSection("rewards")}>View rewards →</button></div><div className={styles.accountEmail}><span>Signed in as</span><strong>{profile?.email || email}</strong></div></div></div>)}
       {section === "reviews" && <><button className={styles.textButton} onClick={()=>goToSection("account")}>{token?"Back to account":"Sign in"}</button>{token && <MyReviews/>}</>}
       {section === "wishlist" && (!token ? <div className={styles.emptyState}><span>♡</span><h3>Save gear for later</h3><p>Sign in to keep your wishlist across devices.</p><button onClick={() => setSection("account")}>Sign in</button></div> : wishStatus==="loading" ? <p role="status">Loading saved gear…</p> : wishStatus==="error"? <div className={styles.errorPanel} role="alert">Unable to load your wishlist. <button onClick={()=>retryWishlist(n=>n+1)}>Try again</button></div> : wishlist.length ? <div className={styles.productGrid}>{wishlist.map(p=>renderCard(p,true))}</div> : <div className={styles.emptyState}><span>♡</span><h3>Your wishlist is ready</h3><p>Tap the heart on anything you like and find it here.</p><button onClick={() => setSection("shop")}>Explore the shop</button></div>)}
-      {section === "orders" && (!token ? <div className={styles.emptyState}><h3>Sign in to view orders</h3><p>Your order history is private to your account.</p><button onClick={() => setSection("account")}>Sign in</button></div> : orderDetail ? <div className={styles.orderDetail}><button className={styles.backButton} onClick={() => setOrderDetail(null)}>← All orders</button><div className={styles.orderTitle}><div><span className={styles.kicker}>ORDER DETAILS</span><h2>{orderDetail.order.order_number || `Order #${orderDetail.order.id}`}</h2><p>Placed {new Date(orderDetail.order.created_at).toLocaleDateString("en-PH", { dateStyle: "long" })}</p></div><span className={styles.statusPill}>{orderDetail.fulfillment?.status || orderDetail.order.status}</span></div><div className={styles.orderColumns}><div className={styles.orderCard}><h3>Items</h3>{orderDetail.items.map((item) => <div className={styles.orderLine} key={item.id}><div className={styles.orderThumb}><ProductArtwork product={item.product} /></div><div><strong>{item.product?.name || "Product"}</strong><span>{item.variant?.sku || `Variant ${item.variant_id}`} · Qty {item.quantity}</span>{item.product?.id && <OrderReview id={item.product.id} open={()=>goToSection("reviews")}/>}</div><b>{money(item.subtotal - item.discount_amount)}</b></div>)}<div className={styles.confirmedCharges}>{([["Merchandise subtotal",orderDetail.order.subtotal],["Discount",orderDetail.order.discount],["Delivery",orderDetail.order.delivery_fee],["Tax",orderDetail.order.tax_amount]] as const).filter(([,value])=>value!=null&&Number.isFinite(Number(value))).map(([label,value])=><div key={label}><span>{label}</span><b>{money(value)}</b></div>)}</div><div className={styles.orderTotal}><span>Order total</span><strong>{money(orderDetail.order.total_amount)}</strong></div></div><div className={styles.orderCard}><h3>Delivery & payment</h3><p><b>Fulfillment</b><br/>{orderDetail.fulfillment?.fulfillment_method || orderDetail.order.fulfillment_method} · {orderDetail.fulfillment?.status || orderDetail.order.status}</p>{orderDetail.fulfillment?.tracking_number && <p><b>Tracking number</b><br/>{orderDetail.fulfillment.tracking_number}</p>}<p><b>Payment</b><br/>{orderDetail.payment?.payment_method || orderDetail.order.payment_method} · {orderDetail.payment?.status || orderDetail.order.payment_status}</p>{orderDetail.order.shipping_address && <p><b>Delivery address</b><br/>{orderDetail.order.shipping_address}</p>}<div className={styles.timeline}>{orderDetail.fulfillment_history.map((event, index) => <div key={`${event.created_at}-${index}`}><i/><span><b>{event.new_status.replaceAll("_", " ")}</b><small>{new Date(event.created_at).toLocaleString("en-PH")}</small></span></div>)}</div></div></div></div> : orders.length ? <div className={styles.ordersList}>{orders.map((order) => <button className={styles.orderRow} key={order.id} onClick={() => void showOrder(order.id)}><span className={styles.orderGlyph}>PG</span><span className={styles.orderMain}><strong>{order.order_number || `Order #${order.id}`}</strong><small>{new Date(order.created_at).toLocaleDateString("en-PH", { dateStyle: "medium" })} · {order.payment_method}</small></span><span className={styles.statusPill}>{order.status}</span><strong>{money(order.total_amount)}</strong><span className={styles.arrow}>→</span></button>)}</div> : <div className={styles.emptyState}><span>▤</span><h3>No orders yet</h3><p>Your orders and their updates will show up here.</p><button onClick={() => setSection("shop")}>Start shopping</button></div>)}
+      {section==="orders"&&(!token?<div className={styles.emptyState}><h3>Sign in to view orders</h3><p>Your order history is private to your account.</p><button onClick={()=>goToSection("account")}>Sign in</button></div>:orderLoading?<p className={styles.orderFeedback} role="status">Loading order…</p>:orderError?<div className={styles.orderFeedback} role="alert">{orderError}<button className={styles.secondaryButton} onClick={allOrders}>All orders</button></div>:orderDetail?<OrderDetails key={orderDetail.order.id} detail={orderDetail} confirmation={confirmation} request={request} refresh={refreshOrder} back={allOrders} shop={()=>goToSection("shop")} buyAgain={()=>void buyAgain(orderDetail)} reviews={()=>goToSection("reviews")}/>:<OrderHistory request={request} open={id=>void showOrder(id)}/>)}
       {section === "rewards" && (!token ? <div className={styles.emptyState}><h3>Sign in to see rewards</h3><button onClick={() => setSection("account")}>Sign in</button></div> : <div className={styles.rewardsLayout}><div className={styles.rewardsHero}><span className={styles.kicker}>PROGEAR REWARDS</span><h2>Every play<br/>counts.</h2><p>Your points balance is managed from completed purchases and returns.</p><div><strong>{loyalty?.points_balance ?? 0}</strong><span>POINTS BALANCE</span></div><small>Estimated redemption value {money(loyalty?.redemption_value)}</small></div><div className={styles.rewardsLedger}><h3>Recent activity</h3>{loyaltyTransactions.length ? loyaltyTransactions.map((item, index) => <div className={styles.ledgerRow} key={`${item.created_at}-${index}`}><span><strong>{item.description || item.transaction_type}</strong><small>{new Date(item.created_at).toLocaleDateString("en-PH")}</small></span><b className={item.points_change < 0 ? styles.negativePoints : ""}>{item.points_change > 0 ? "+" : ""}{item.points_change}</b></div>) : <p className={styles.mutedText}>Your rewards activity will appear here.</p>}</div></div>)}
     </section>}
 
@@ -875,11 +952,19 @@ export default function CustomerPage() {
       {bagBusy&&<p className={styles.purchaseStatus} role="status">Checking current prices and stock…</p>}
       {bagMessage&&<p className={styles.purchaseError} role="alert">{bagMessage}</p>}
       {drawerLines.length>0&&<>
-        <div className={styles.cartSummary}>{purchaseMode==="bag"&&<div><span>Bag merchandise subtotal</span><strong>{money(cartTotal)}</strong></div>}<div><span>{purchaseMode==="buy-now"?"Merchandise subtotal":"Selected merchandise subtotal"}</span><strong>{money(checkoutSubtotal)}</strong></div><p>Discount, delivery and tax are calculated by the server when the order is created. Stock is checked again at checkout.</p></div>
-        {checkoutLines.length===0?<p className={styles.purchaseStatus}>Select the items you want to purchase. Other items will stay in your bag.</p>:!token?<div className={styles.checkoutForm}><button type="button" className={styles.primaryButton} disabled={purchaseDisabled} onClick={()=>signInForPurchase(purchaseMode)}>Sign in to checkout</button></div>:<form className={styles.checkoutForm} onSubmit={placeOrder}><h3>Delivery &amp; payment</h3><label>How would you like to receive it?<select disabled={checkoutBusy} value={checkoutForm.fulfillment_method} onChange={event=>{const method=event.target.value;setCheckoutForm({...checkoutForm,fulfillment_method:method,payment_method:method==="Click & Collect"&&checkoutForm.payment_method==="COD"?"Cash":method==="Delivery"&&checkoutForm.payment_method==="Cash"?"COD":checkoutForm.payment_method})}}><option>Delivery</option><option>Click &amp; Collect</option></select></label>{checkoutForm.fulfillment_method==="Delivery"&&<label>Delivery address<textarea required rows={2} maxLength={1000} disabled={checkoutBusy} value={checkoutForm.shipping_address||profileForm.address} onChange={event=>setCheckoutForm({...checkoutForm,shipping_address:event.target.value})} placeholder="Street, barangay, city, province"/></label>}<label>Payment method<select value={checkoutForm.payment_method} disabled={checkoutBusy} onChange={event=>setCheckoutForm({...checkoutForm,payment_method:event.target.value})}>{checkoutForm.fulfillment_method==="Delivery"?<option>COD</option>:<option>Cash</option>}<option>E-wallet</option><option>Card</option><option>Bank Transfer</option><option>QR Payment</option><option>Over-the-Counter</option></select></label>
-        {checkoutMessage&&<div className={styles.formNotice} role="alert">{checkoutMessage}</div>}
-        {checkoutUncertain?<div className={styles.uncertainCheckout}><p>A previous checkout could not be confirmed. Review your order history before retrying.</p><button type="button" className={styles.secondaryButton} onClick={reviewOrderHistory}>Review order history</button><button type="button" className={styles.secondaryButton} onClick={acknowledgeCheckout}>I checked my orders; allow retry</button></div>:<button className={styles.primaryButton} disabled={purchaseDisabled||checkoutLines.some(line=>!!quantityIssue(line.variant,line.quantity))}>{checkoutBusy?"Placing order…":`Place order · ${money(checkoutSubtotal)} subtotal`}</button>}
+        <div className={styles.cartSummary}>{purchaseMode==="bag"&&<div><span>Bag merchandise subtotal</span><strong>{money(cartTotal)}</strong></div>}<div><span>{purchaseMode==="buy-now"?"Merchandise subtotal":"Selected merchandise subtotal"}</span><strong>{money(checkoutSubtotal)}</strong></div><p>Review the server-calculated discount, delivery fee, tax and payable amount before confirming.</p></div>
+        {checkoutUncertain&&token?<div className={styles.checkoutForm}><h3>Previous checkout</h3><p className={styles.mutedText}>Retry the original checkout safely. Confirmed orders will be recovered without another sale.</p><button type="button" className={styles.primaryButton} disabled={checkoutBusy} onClick={()=>void recoverAttempt(true)}>{checkoutBusy?"Checking…":"Check / retry previous checkout"}</button><button type="button" className={styles.secondaryButton} onClick={()=>{setCartOpen(false);allOrders()}}>View orders</button>{checkoutMessage&&<p role="alert">{checkoutMessage}</p>}</div>:checkoutLines.length===0?<p className={styles.purchaseStatus}>Select the items you want to purchase. Other items will stay in your bag.</p>:!token?<div className={styles.checkoutForm}><button type="button" className={styles.primaryButton} disabled={purchaseDisabled} onClick={()=>signInForPurchase(purchaseMode)}>Sign in to checkout</button></div>:<form className={styles.checkoutForm} onSubmit={quote?placeOrder:(e)=>{e.preventDefault();void reviewCheckout()}}>
+          <h3>Contact information</h3>{profile?<div className={styles.contactSummary}><b>{profile.full_name}</b><span>{profile.email}</span><span>{profile.phone||"Phone number not saved"}</span></div>:<p>Loading contact information…</p>}
+          <h3>Fulfillment</h3><label>How would you like to receive your order?<select disabled={detailsDisabled} value={checkoutForm.fulfillment_method} onChange={event=>{const method=event.target.value;setCheckoutForm({...checkoutForm,fulfillment_method:method,payment_method:method==="Click & Collect"&&checkoutForm.payment_method==="COD"?"Cash":method==="Delivery"&&checkoutForm.payment_method==="Cash"?"COD":checkoutForm.payment_method})}}><option>Delivery</option><option>Click &amp; Collect</option></select></label>
+          {checkoutForm.fulfillment_method==="Delivery"?<>{profile?.address&&<button type="button" className={styles.textButton} disabled={detailsDisabled} onClick={()=>setCheckoutForm({...checkoutForm,shipping_address:profile.address||""})}>Use saved delivery address</button>}<label>Delivery address<textarea required minLength={10} rows={3} maxLength={1000} disabled={detailsDisabled} value={checkoutForm.shipping_address} onChange={e=>setCheckoutForm({...checkoutForm,shipping_address:e.target.value})} placeholder="House / street, barangay, city, province"/></label></>:<p className={styles.mutedText}>Collect after ProGear confirms that your order is ready for pickup.</p>}
+          <h3>Payment</h3><label>Payment method<select value={checkoutForm.payment_method} disabled={detailsDisabled} onChange={event=>setCheckoutForm({...checkoutForm,payment_method:event.target.value})}>{checkoutForm.fulfillment_method==="Delivery"?<option>COD</option>:<option>Cash</option>}<option>E-wallet</option><option>Card</option><option>Bank Transfer</option><option>QR Payment</option><option>Over-the-Counter</option></select></label>
+          <p className={styles.mutedText}>{["Cash","COD"].includes(checkoutForm.payment_method)?"Payment is recorded upon delivery or store collection.":"Online payments are simulated. No real payment or card credentials are collected."}</p>
+          <label>Discount code (optional)<div className={styles.discountInput}><input value={discountInput} maxLength={100} disabled={detailsDisabled} onChange={e=>setDiscountInput(e.target.value)} placeholder="Enter code"/><button type="button" className={styles.secondaryButton} onClick={()=>void reviewCheckout()} disabled={purchaseDisabled}>Apply / review</button></div></label>
+          {quote&&<section className={styles.finalReview}><h3>Review your order</h3>{quote.lines.map(row=>{const line=checkoutLines.find(i=>i.variant_id===row.variant_id);return <div key={row.variant_id} className={styles.reviewLine}><div className={styles.orderThumb}><ProductArtwork product={line?.product}/></div><div><b>{line?.product.name||"Product"}</b><small>{line&&variantLabel(line.variant)} · {row.quantity} × {money(row.unit_price)}</small></div><b>{money(row.subtotal)}</b></div>})}<Totals value={quote}/><p>{quote.fulfillment_method} · {quote.payment_method}{quote.discount_code?" · Discount "+quote.discount_code:""}</p><p className={styles.mutedText}>Prices and stock are checked again when you confirm.</p></section>}
+          {checkoutMessage&&<div className={styles.formNotice} role="status">{checkoutMessage}</div>}
+          <button className={styles.primaryButton} disabled={purchaseDisabled||checkoutLines.some(line=>!!quantityIssue(line.variant,line.quantity))||!profile}>{checkoutBusy?"Placing order…":quoteBusy?"Checking totals…":quote?"Place order · "+money(quote.total_amount):"Review order & totals"}</button>
         </form>}
+
       </>}
     </aside></div>}
 

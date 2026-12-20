@@ -38,3 +38,14 @@ export function removePurchased<P,V extends PurchaseVariant>(bag:PurchaseLine<P,
     return quantity>0?[{...line,quantity}]:[];
   });
 }
+
+export type PurchasedQuantity = {variant_id:number;quantity:number};
+export type BagEnvelope<P,V extends PurchaseVariant> = {lines:PurchaseLine<P,V>[];applied:string[]};
+export function applyConfirmedPurchase<P,V extends PurchaseVariant>(bag:BagEnvelope<P,V>,items:PurchasedQuantity[],attempt:string,mode:"bag"|"buy-now"):BagEnvelope<P,V>{
+  if(bag.applied.includes(attempt))return bag;
+  const quantities=new Map(items.map(i=>[i.variant_id,i.quantity]));
+  return {lines:mode==="buy-now"?bag.lines:bag.lines.flatMap(line=>{
+    const quantity=line.quantity-(quantities.get(line.variant_id)||0);
+    return quantity>0?[{...line,quantity}]:[];
+  }),applied:[...bag.applied,attempt].slice(-200)};
+}

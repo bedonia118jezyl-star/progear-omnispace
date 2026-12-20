@@ -295,3 +295,70 @@
    staging notice. The message must never intercept shopping controls. */
 .toast{top:160px;pointer-events:none}
 .toast button{pointer-events:auto}
+
+/* Checkout review and order management — existing ProGear palette. */
+.contactSummary{display:grid;gap:5px;padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:#f7f8f3;overflow-wrap:anywhere}
+.contactSummary span,.reviewLine small{font-size:13px;color:#5c6961}
+.store .discountInput{display:flex;gap:8px;align-items:center}
+.discountInput input{min-width:0;flex:1;border:1px solid #c8d2c9;padding:11px;border-radius:8px;font-size:16px}
+.discountInput button{white-space:nowrap;padding-inline:12px}
+.finalReview{padding:16px;border:1px solid #d8e2d6;background:#f8faf5;border-radius:12px;display:grid;gap:10px}
+.finalReview h3{margin:0}.reviewLine{display:grid;grid-template-columns:50px minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.reviewLine small{display:block;margin-top:4px}.reviewLine b:last-child{font-size:13px;white-space:nowrap}
+.orderThumb{width:58px;height:58px;flex:0 0 auto;border:1px solid var(--line);border-radius:9px;background:white;overflow:hidden;display:grid;place-items:center;text-align:center;font-size:10px;color:#58695c}
+.orderThumb img{width:100%;height:100%;object-fit:contain}.reviewLine .orderThumb{width:50px;height:50px}
+.orderTotals{display:grid;gap:9px;margin:12px 0 5px;font-size:14px}
+.orderTotals>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.orderTotals dd{margin:0;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+.orderTotals .payable{padding-top:11px;border-top:1px solid #c9d6c7;color:var(--forest);font-weight:700;font-size:18px}
+.pendingBanner{position:relative;background:#f0f5e8;border-bottom:1px solid #ccd8c2;padding:10px 5%;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:var(--forest)}
+.pendingBanner button{border:1px solid var(--forest);background:white;border-radius:8px;font-weight:700;padding:9px 12px;color:var(--forest)}
+.orderHistory{display:grid;gap:18px}.orderFilters{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(130px,1fr));gap:12px;background:#f7f8f4;border:1px solid var(--line);padding:18px;border-radius:12px}
+.orderFilters label,.trackingCard label{display:grid;gap:6px;font-size:13px;font-weight:700;color:#39493d}
+.orderFilters input,.orderFilters select,.trackingCard textarea{border:1px solid #c9d2c8;background:white;border-radius:8px;min-height:43px;padding:9px 12px;font:inherit;font-size:15px;color:#202720;width:100%;min-width:0}
+.orderCards{display:grid;gap:12px}.orderCard{border:1px solid var(--line);background:white;border-radius:13px;overflow:hidden}
+.orderCardTop{padding:14px 18px;display:flex;justify-content:space-between;gap:12px;background:#f7f8f4;border-bottom:1px solid var(--line)}
+.orderCardTop p,.orderCardBody p,.trackingItem p{margin:5px 0 0;color:#596960;font-size:13px}
+.badgeGroup{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start;justify-content:flex-end}
+.orderStatus{display:inline-flex;align-items:center;min-height:26px;font-size:12px;font-weight:700;line-height:1.25;padding:5px 10px;border-radius:20px;background:#e9eee8;color:#344a3b;max-width:100%;overflow-wrap:anywhere}
+.orderStatus[data-state=successful],.orderStatus[data-state=paid],.orderStatus[data-state=completed]{background:#dbeedb;color:#225532}
+.orderStatus[data-state=cancelled],.orderStatus[data-state=failed],.orderStatus[data-state=expired],.orderStatus[data-state=rejected]{background:#fbe8e4;color:#9c382b}
+.orderStatus[data-state=pending],.orderStatus[data-state=unpaid]{background:#fff1d6;color:#795b16}
+.orderCardBody{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:17px 18px}
+.orderPreview{display:flex;align-items:center;gap:10px;min-width:0}.orderPreview>div:last-child{min-width:0;overflow-wrap:anywhere}.orderCardAction{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:0 0 auto}
+.orderCardAction>b{white-space:nowrap;color:var(--forest)}
+.orderFeedback{padding:16px;background:#f8faf5;border:1px solid var(--line);border-radius:10px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;color:var(--forest)}
+.pagination{display:flex;justify-content:center;align-items:center;gap:16px;padding:8px}.pagination button:disabled{opacity:.45;cursor:not-allowed}
+.trackingPage{display:grid;gap:16px}.trackingGrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start;gap:18px}
+.trackingSide{display:grid;gap:14px}.trackingCard{padding:20px;border:1px solid var(--line);border-radius:12px;background:#fff;min-width:0;overflow-wrap:anywhere}
+.trackingCard h3{margin:0 0 11px;color:var(--forest);font-size:19px}.trackingCard h4{margin:16px 0 10px;font-size:15px;color:var(--forest)}
+.trackingCard p{line-height:1.5;font-size:14px}.trackingCard label{margin:10px 0}.trackingCard textarea{min-height:88px;resize:vertical}
+.cardHeading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}.trackingActions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.trackingItem{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;padding:13px 0;border-bottom:1px solid var(--line);align-items:start}
+.trackingItem small{display:block;color:#5e695f;line-height:1.5;margin-top:6px}.trackingItem>b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.confirmBanner{display:flex;align-items:center;gap:14px;border:1px solid #cadac6;border-radius:16px;background:#edf5e7;padding:20px;color:var(--forest)}
+.confirmBanner h2{margin:0 0 5px;font-size:24px}.confirmBanner p{margin:0;font-size:14px;line-height:1.5}.confirmBanner>button{margin-left:auto;flex-shrink:0}
+.confirmIcon{width:44px;height:44px;border-radius:50%;background:var(--forest);color:white;display:grid;place-items:center;flex-shrink:0;font-size:24px}
+.progressSteps,.actualTimeline{list-style:none;padding:0;margin:12px 0;display:grid;gap:9px}
+.progressSteps li{display:flex;align-items:center;gap:9px;color:#677369;font-size:13px}
+.progressSteps li span{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#e8ebe7;color:#46554a;flex-shrink:0}
+.progressSteps li[data-done=true]{color:var(--forest);font-weight:700}.progressSteps li[data-done=true] span{background:var(--forest);color:white}
+.actualTimeline li{display:grid;gap:3px;border-left:2px solid #c4d5c2;padding:5px 0 5px 14px;font-size:13px}
+.actualTimeline time,.afterSaleRow small{font-size:12px;color:#647168}.afterSaleRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:10px 0;font-size:13px}
+.afterSaleRow small{flex-basis:100%}
+.store :is(.orderFilters label input,.orderFilters label select,.discountInput input,.trackingCard textarea):focus-visible{outline:2px solid var(--forest);outline-offset:2px}
+@media(max-width:720px){
+ .orderFilters{grid-template-columns:1fr 1fr;padding:12px}.orderFilters label:first-child{grid-column:1/-1}.orderFilters input,.orderFilters select{font-size:16px}
+ .orderCardTop,.orderCardBody{padding:13px;flex-direction:column;align-items:stretch}.badgeGroup{justify-content:flex-start}
+ .orderCardAction{justify-content:space-between;flex-wrap:wrap}.orderPreview .orderThumb:nth-child(n+3){display:none}
+ .trackingGrid{grid-template-columns:minmax(0,1fr)}.trackingCard{padding:14px}
+ .trackingItem{grid-template-columns:46px minmax(0,1fr);gap:9px}.trackingItem>.orderThumb{width:46px;height:46px}.trackingItem>b:last-child{grid-column:2}
+ .confirmBanner{align-items:flex-start;flex-wrap:wrap;padding:15px}.confirmBanner>div{flex:1;min-width:0}.confirmBanner>button{margin-left:0;width:100%}
+ .trackingActions button{flex:1 1 auto}.pendingBanner{flex-wrap:wrap}.discountInput{flex-wrap:wrap}.discountInput button{flex:1 1 100%}
+}
+@media print{
+ body:has([data-print-receipt]) *{visibility:hidden!important}
+ body:has([data-print-receipt]) [data-print-receipt],body:has([data-print-receipt]) [data-print-receipt] *{visibility:visible!important}
+ [data-print-receipt]{position:absolute!important;inset:0 auto auto 0!important;width:100%!important;box-shadow:none!important;border:0!important;background:white!important;box-sizing:border-box}
+ [data-print-receipt] button{display:none!important}
+}
