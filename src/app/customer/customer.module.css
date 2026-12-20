@@ -290,3 +290,8 @@
  .detailActions>button:last-child { grid-column:auto }
  .detailActions button { padding:10px 5px;font-size:13px }
 }
+
+/* Keep confirmation notices below the storefront header, including the
+   staging notice. The message must never intercept shopping controls. */
+.toast{top:160px;pointer-events:none}
+.toast button{pointer-events:auto}
