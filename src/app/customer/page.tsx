@@ -12,12 +12,40 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
 const money = (value: number | string | null | undefined) =>
   new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(Number(value || 0));
 
-type Variant = { id: number; sku?: string; size?: string | null; color?: string | null; material?: string | null; price: number; available?: boolean };
-type Product = { id: number; name: string; slug?: string; description?: string | null; image_url?: string | null; brands?: { name?: string } | null; departments?: { name?: string } | null; product_variants: Variant[]; product_audiences?: Array<{ audience: string }>; product_activities?: Array<{ activity_id: number }>; average_rating?: number; total_reviews?: number };
+type Variant = { id: number; attributes?: Record<string,unknown> | null; sku?: string; size?: string | null; color?: string | null; material?: string | null; price: number; available?: boolean };
+type Product = { id: number; name: string; created_at?: string; department_id?: number; brand_id?: number; slug?: string; description?: string | null; image_url?: string | null; brands?: { name?: string } | null; departments?: { name?: string } | null; product_variants: Variant[]; product_audiences?: Array<{ audience: string }>; product_activities?: Array<{ activity_id: number }>; average_rating?: number; total_reviews?: number };
 type Order = { id: number; order_number?: string; status: string; payment_status: string; payment_method: string; subtotal: number; discount: number; delivery_fee: number; tax_amount: number; total_amount: number; fulfillment_method: string; created_at: string };
 type OrderDetail = { order: Order & { shipping_address?: string }; items: Array<{ id: number; variant_id: number; quantity: number; unit_price: number; subtotal: number; discount_amount: number; product?: Product; variant?: Variant }>; payment?: { status: string; amount: number; expires_at?: string; payment_method: string } | null; fulfillment?: { status: string; tracking_number?: string | null; fulfillment_method: string } | null; fulfillment_history: Array<{ previous_status?: string; new_status: string; event_type: string; created_at: string }> };
 type CartLine = { variant_id: number; quantity: number; product: Product; variant: Variant };
 type Section = "shop" | "wishlist" | "orders" | "account" | "rewards";
+const facets = ["size","color","material"] as const;
+type Facet = typeof facets[number];
+const emptyFacets = {size:"",color:"",material:""};
+const clean = (s?: string|null) => (s||"").normalize("NFKC").trim().replace(/\s+/g," ").replace(/\s*\/\s*/g,"/");
+const norm = (s?: string|null) => clean(s).toLowerCase();
+const collator = new Intl.Collator("en",{numeric:true,sensitivity:"base"});
+const labelFor = (key:string) => key.replace(/_/g," ").replace(/^./,c=>c.toUpperCase());
+function priced(variants: Variant[]) {
+  const inStock = variants.filter(v=>v.available);
+  return (inStock.length ? inStock : variants).map(v=>Number(v.price)).filter(Number.isFinite);
+}
+function priceLabel(variants: Variant[]) {
+  const prices=priced(variants);
+  if(!prices.length) return "View options";
+  return (new Set(prices).size>1 ? "From " : "")+money(Math.min(...prices));
+}
+function detailsFor(v:Variant|null) {
+  if(!v) return [];
+  const fields:Record<string,unknown>={size:v.size,color:v.color,material:v.material,sku:v.sku};
+  for(const [key,value] of Object.entries(v.attributes??{})){
+    if(!fields[key] && !/^(id|price|stock|quantity|cost|sku|image|internal)/i.test(key)) fields[key]=value;
+  }
+  return Object.entries(fields).flatMap(([key,value])=>{
+    const text=Array.isArray(value)?value.filter(x=>typeof x==="string"||typeof x==="number").join(", "):
+      typeof value==="boolean"?(value?"Yes":"No"):typeof value==="number"||typeof value==="string"?String(value).trim():"";
+    return text?[[key==="sku"?"SKU":labelFor(key),text]]:[];
+  });
+}
 
 const activityImage = (name: string) =>
   `/images/activity-${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")}.webp`;
@@ -50,7 +78,14 @@ export default function CustomerPage() {
   const [section, setSection] = useState<Section>("shop");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [catalog,setProducts]=useState<Product[]>([]);
+  const [filters,setFilters]=useState(emptyFacets);
+  const [limit,setLimit]=useState(48);
+  const [saving,setSaving]=useState<number|null>(null);
+  const [detailStatus,setDetailStatus]=useState("");
+  const detailSeq=useRef(0);
+  const zoom=useRef<HTMLDialogElement>(null);
+  const [cartReady,setCartReady]=useState(false);
   const [departments, setDepartments] = useState<Array<{ id: number; name: string }>>([]);
   const [brands, setBrands] = useState<Array<{ id: number; name: string }>>([]);
   const departmentsRef = useRef(departments);
@@ -65,8 +100,48 @@ export default function CustomerPage() {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [catalogError, setCatalogError] = useState("");
-  const [hasMoreProducts, setHasMoreProducts] = useState(false);
-  const [loadingMoreProducts, setLoadingMoreProducts] = useState(false);
+  const options=useMemo(()=>facets.map(key=>{
+    const values=new Map<string,string>();
+    for(const p of catalog) for(const v of p.product_variants){
+      const val=clean(v[key]);
+      if(val && !values.has(norm(val))) values.set(norm(val),val);
+    }
+    return {key,values:Array.from(values.values()).sort(collator.compare)};
+  }),[catalog]);
+  const results=useMemo(()=>{
+    const terms=norm(search).split(" ").filter(Boolean);
+    const list=catalog.flatMap(p=>{
+      if(departmentId && String(p.department_id)!==departmentId) return [];
+      if(brandId && String(p.brand_id)!==brandId) return [];
+      if(activityId && !p.product_activities?.some(a=>String(a.activity_id)===activityId)) return [];
+      const haystack=norm([p.name,p.description,p.brands?.name,p.departments?.name].join(" "));
+      const variants=p.product_variants.filter(v=>
+        (!availableOnly||v.available) && facets.every(k=>!filters[k]||norm(v[k])===norm(filters[k])) &&
+        terms.every(t=>haystack.includes(t)||norm([v.sku,v.color,v.material,v.size].join(" ")).includes(t)));
+      return variants.length?[{...p,product_variants:variants}]:[];
+    });
+    return list.sort((a,b)=>{
+      const byName=collator.compare(a.name,b.name)||a.id-b.id;
+      if(sort==="newest")return Date.parse(b.created_at||"")-Date.parse(a.created_at||"")||byName;
+      if(sort.startsWith("price"))return (sort==="price_asc"?1:-1)*(Math.min(...priced(a.product_variants))-Math.min(...priced(b.product_variants)))||byName;
+      return sort==="name_desc"?-byName:byName;
+    });
+  },[catalog,search,filters,departmentId,brandId,activityId,availableOnly,sort]);
+  const products=results.slice(0,limit);
+  const chips=[
+    {name:"Search",value:search,remove:()=>{setSearch("");setQuery("")}},
+    {name:"Department",value:departments.find(d=>String(d.id)===departmentId)?.name,remove:()=>setDepartmentId("")},
+    {name:"Activity",value:activityOptions.find(d=>String(d.id)===activityId)?.name,remove:()=>setActivityId("")},
+    {name:"Brand",value:brands.find(d=>String(d.id)===brandId)?.name,remove:()=>setBrandId("")},
+    ...facets.map(k=>({name:labelFor(k),value:filters[k],remove:()=>setFilters({...filters,[k]:""})})),
+    {name:"Stock",value:availableOnly?"In stock":"",remove:()=>setAvailableOnly(false)}
+  ].filter(c=>c.value);
+  function changeFacet(key:Facet,value:string){setFilters({...filters,[key]:value});setLimit(48)}
+  useEffect(()=>{
+    const handle=window.setTimeout(()=>setSearch(query.trim()),220);
+    return ()=>window.clearTimeout(handle);
+  },[query]);
+
   const catalogRequestSequence = useRef(0);
   const catalogController = useRef<AbortController | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -114,28 +189,25 @@ export default function CustomerPage() {
       try {
         const stored = localStorage.getItem("progear-customer-cart");
         if (stored) setCart(JSON.parse(stored) as CartLine[]);
-      } catch { localStorage.removeItem("progear-customer-cart"); }
+      } catch { localStorage.removeItem("progear-customer-cart"); } finally { setCartReady(true); }
     }, 0);
     return () => { alive = false; window.clearTimeout(cartTimer); subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {
+    if (!cartReady) return;
     try { localStorage.setItem("progear-customer-cart", JSON.stringify(cart)); } catch { /* Cart remains usable for this session. */ }
-  }, [cart]);
+  }, [cart,cartReady]);
 
   const loadCatalog = useCallback(async () => {
     catalogController.current?.abort();
     const controller = new AbortController();
     catalogController.current = controller;
     const sequence = ++catalogRequestSequence.current;
-    const timeout = window.setTimeout(() => controller.abort(), 12000);
-    setLoadingCatalog(true); setCatalogError(""); setHasMoreProducts(false); setLoadingMoreProducts(false);
+    const timeout = window.setTimeout(() => controller.abort(), 45000);
+    setLoadingCatalog(true); setCatalogError("");
     try {
-      const params = new URLSearchParams({ sort, offset: "0", page_size: "48", available_only: String(availableOnly) });
-      if (search) params.set("search", search);
-      if (departmentId) params.set("department_id", departmentId);
-      if (activityId) params.set("activity_id", activityId);
-      if (brandId) params.set("brand_id", brandId);
+
       const lookups: Promise<unknown>[] = [];
       if (!departmentsRef.current.length) {
         lookups.push(request<Array<{ id: number; name: string }>>("/departments/", { signal: controller.signal }, false)
@@ -158,11 +230,19 @@ export default function CustomerPage() {
           .catch(() => { /* Brand filters remain unavailable until the lookup can be loaded. */ }));
       }
       void Promise.allSettled(lookups);
-      const catalog = await request<Product[]>(`/products/?${params.toString()}`, { signal: controller.signal }, false);
-      if (sequence !== catalogRequestSequence.current) return;
-      if (!Array.isArray(catalog)) throw new Error("The catalog service returned an unexpected product response.");
-      setProducts(catalog);
-      setHasMoreProducts(catalog.length === 48);
+      const all=new Map<number,Product>();
+      // Load every catalog page so one matching variant satisfies every facet.
+      for(let offset=0;;offset+=100){
+        const page=await request<Product[]>(`/products/?sort=name_asc&page_size=100&offset=${offset}`,{signal:controller.signal},false);
+        if(sequence!==catalogRequestSequence.current)return;
+        if(!Array.isArray(page))throw new Error("Unexpected catalog response.");
+        const previous=all.size;
+        page.forEach(p=>all.set(p.id,p));
+        if(page.length<100)break;
+        if(previous===all.size)throw new Error("Catalog pagination did not advance. Please retry.");
+      }
+      setProducts([...all.values()]);
+
     } catch (err) {
       if (sequence !== catalogRequestSequence.current) return;
       setProducts([]);
@@ -178,39 +258,7 @@ export default function CustomerPage() {
         setLoadingCatalog(false);
       }
     }
-  }, [activityId, availableOnly, brandId, departmentId, request, search, sort]);
-
-  const loadMoreProducts = useCallback(async () => {
-    if (!hasMoreProducts || loadingCatalog || loadingMoreProducts) return;
-    const sequence = catalogRequestSequence.current;
-    setLoadingMoreProducts(true);
-    try {
-      const params = new URLSearchParams({
-        sort,
-        offset: String(products.length),
-        page_size: "48",
-        available_only: String(availableOnly),
-      });
-      if (search) params.set("search", search);
-      if (departmentId) params.set("department_id", departmentId);
-      if (activityId) params.set("activity_id", activityId);
-      if (brandId) params.set("brand_id", brandId);
-      const nextPage = await request<Product[]>(`/products/?${params.toString()}`, {}, false);
-      if (sequence !== catalogRequestSequence.current) return;
-      if (!Array.isArray(nextPage)) throw new Error("The catalog service returned an unexpected product response.");
-      setProducts((current) => {
-        const knownIds = new Set(current.map((product) => product.id));
-        return [...current, ...nextPage.filter((product) => !knownIds.has(product.id))];
-      });
-      setHasMoreProducts(nextPage.length === 48);
-    } catch (err) {
-      if (sequence === catalogRequestSequence.current) {
-        setNotice(err instanceof Error ? err.message : "More products could not be loaded. Please try again.");
-      }
-    } finally {
-      setLoadingMoreProducts(false);
-    }
-  }, [activityId, availableOnly, brandId, departmentId, hasMoreProducts, loadingCatalog, loadingMoreProducts, products.length, request, search, sort]);
+  }, [request]);
 
   useEffect(() => {
     let active = true;
@@ -229,19 +277,38 @@ export default function CustomerPage() {
     };
   }, [loadCatalog]);
 
+  const [wishStatus,setWishStatus]=useState("loading");
+  const [wishRetry,retryWishlist]=useState(0);
+  useEffect(()=>{
+    if(!token)return;
+    const controller=new AbortController();
+    const timer=window.setTimeout(async()=>{
+      setWishStatus("loading");
+      try{
+        const response=await request<{items:{product:Product}[]}>("/wishlist/",{signal:controller.signal});
+        if(!controller.signal.aborted){
+          setWishlist(response.items.map(i=>i.product).filter(Boolean));
+          setWishStatus("ready");
+        }
+      } catch {
+        if(!controller.signal.aborted)setWishStatus("error");
+      }
+    },0);
+    return ()=>{window.clearTimeout(timer);controller.abort()};
+  },[request,token,wishRetry]);
+
   const loadAccountData = useCallback(async () => {
-    if (!token) { setProfile(null); setOrders([]); setWishlist([]); setLoyalty(null); return; }
+    if (!token) { setWishStatus("loading"); setProfile(null); setOrders([]); setWishlist([]); setLoyalty(null); return; }
     try {
-      const [profileData, ordersData, wishlistData, loyaltyData, transactionsData] = await Promise.all([
+      const [profileData, ordersData, loyaltyData, transactionsData] = await Promise.all([
         request<{ id: number; full_name: string; email: string; phone?: string | null; address?: string | null }>("/customers/me"),
         request<{ orders: Order[] }>("/orders/?offset=0&page_size=50"),
-        request<{ items: Array<{ product: Product }> }>("/wishlist/"),
         request<{ account: { points_balance: number; points_debt?: number }; redemption_value: number }>("/loyalty/account"),
         request<{ items: Array<{ transaction_type: string; points_change: number; description?: string; created_at: string }> }>("/loyalty/transactions"),
       ]);
       setProfile(profileData); setProfileForm({ full_name: profileData.full_name || "", phone: profileData.phone || "", address: profileData.address || "" });
       setCheckoutForm((current) => ({ ...current, shipping_address: current.shipping_address || profileData.address || "" }));
-      setOrders(ordersData.orders || []); setWishlist((wishlistData.items || []).map((item) => item.product));
+      setOrders(ordersData.orders || []);
       setLoyalty({ ...loyaltyData.account, redemption_value: loyaltyData.redemption_value }); setLoyaltyTransactions(transactionsData.items || []);
     } catch (err) { setNotice(err instanceof Error ? err.message : "Unable to load your account."); }
   }, [request, token]);
@@ -269,7 +336,7 @@ export default function CustomerPage() {
   const activityTiles = activityOptions.slice(currentPage * 8, currentPage * 8 + 8);
 
   function browseDepartment(department: { id: number | null; name: string; isCatalogDepartment: boolean }) {
-    setActivityId(""); setBrandId(""); setSearch(""); setQuery("");
+    setActivityId(""); setBrandId(""); setSearch(""); setQuery(""); setFilters(emptyFacets); setLimit(48);
     if (department.isCatalogDepartment && department.id !== null) setDepartmentId(String(department.id));
     else {
       setDepartmentId("");
@@ -279,13 +346,13 @@ export default function CustomerPage() {
   }
 
   function browseActivity(activity: { id: number }) {
-    setDepartmentId(""); setBrandId(""); setSearch(""); setQuery("");
+    setDepartmentId(""); setBrandId(""); setSearch(""); setQuery(""); setFilters(emptyFacets); setLimit(48);
     setActivityId(String(activity.id));
     document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" });
   }
 
   function clearCatalogFilters() {
-    setQuery(""); setSearch(""); setDepartmentId(""); setActivityId(""); setBrandId(""); setAvailableOnly(false);
+    setQuery(""); setSearch(""); setDepartmentId(""); setActivityId(""); setBrandId(""); setAvailableOnly(false); setFilters(emptyFacets); setSort("name_asc"); setLimit(48);
   }
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
@@ -337,7 +404,7 @@ export default function CustomerPage() {
       if (existing) return current.map((line) => line.variant_id === variant.id ? { ...line, quantity: line.quantity + 1 } : line);
       return [...current, { variant_id: variant.id, quantity: 1, product, variant }];
     });
-    setNotice(`${product.name} added to your bag.`); setSelected(null);
+    setNotice(`${product.name} added to your bag.`); closeDetail();
   }
 
   function updateQuantity(variantId: number, quantity: number) {
@@ -345,29 +412,38 @@ export default function CustomerPage() {
   }
 
   async function toggleWishlist(product: Product) {
-    if (!token) { setNotice("Sign in to save items to your wishlist."); setSection("account"); return; }
+    if (!token) { setNotice("Sign in to save items to your wishlist."); closeDetail(); goToSection("account"); return; }
+    if(wishStatus!=="ready"){setNotice("Please reload your wishlist before saving.");closeDetail();goToSection("wishlist");return}
+    if(saving!==null)return; setSaving(product.id);
     const exists = wishlist.some((item) => item.id === product.id);
     try {
       await request(exists ? `/wishlist/${product.id}` : `/wishlist/${product.id}`, { method: exists ? "DELETE" : "POST" });
       setWishlist((items) => exists ? items.filter((item) => item.id !== product.id) : [product, ...items]);
       setNotice(exists ? "Removed from your wishlist." : "Saved to your wishlist.");
-    } catch (err) { setNotice(err instanceof Error ? err.message : "Unable to update wishlist."); }
+    } catch (err) { setNotice(err instanceof Error ? err.message : "Unable to update wishlist."); } finally { setSaving(null); }
   }
 
-  async function openProduct(product: Product) {
-    setSelected(product); setSelectedVariant(product.product_variants?.[0] || null); setDetailReviews([]);
+  function closeDetail(){detailSeq.current++;setSelected(null)}
+  async function openProduct(product:Product) {
+    const seq=++detailSeq.current;
+    const preferred=product.product_variants?.find(v=>v.available)?.id;
+    setDetailStatus("Checking options…");
+    setSelected(product); setSelectedVariant(null); setDetailReviews([]);
     try {
       const optionalDetails = Promise.allSettled([
         request<{ items: typeof detailReviews }>(`/reviews/product/${product.id}`, {}, false),
         request<Array<{ id: number; name: string }>>("/activities/", {}, false),
       ]);
       const details = await request<Product>(`/products/${product.id}`, {}, false);
-      setSelected(details); setSelectedVariant(details.product_variants?.[0] || null);
+      if(seq!==detailSeq.current)return;
+      setSelected(details);setDetailStatus("");
+      setSelectedVariant(details.product_variants.find(v=>v.id===preferred&&v.available)??details.product_variants.find(v=>v.available)??null);
 
       const [reviewResult, activityResult] = await optionalDetails;
+      if(seq!==detailSeq.current)return;
       if (reviewResult.status === "fulfilled") setDetailReviews(reviewResult.value.items || []);
       if (activityResult.status === "fulfilled") setActivityNames(activityResult.value);
-    } catch { /* Keep the product card data if the required detail request fails. */ }
+    } catch { if(seq===detailSeq.current)setDetailStatus("Couldn’t check availability."); }
   }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
@@ -414,10 +490,38 @@ export default function CustomerPage() {
   function goToSection(nextSection: Section) {
     setSection(nextSection);
     setOrderDetail(null);
+    window.scrollTo({top:0});
     setMobileMenuOpen(false);
   }
 
-  return <main className={styles.store}>
+  function renderCard(item:Product,savedPage=false){
+    const product=savedPage ? catalog.find(p=>p.id===item.id)??item : item;
+    const variants=product.product_variants??[];
+    const saved=wishlist.some(i=>i.id===product.id);
+    const available=variants.some(v=>v.available);
+    return <article className={styles.productCard} key={product.id}>
+      <button className={styles.productImageButton} onClick={()=>void openProduct(product)} aria-label={`View ${product.name}`}>
+        <div className={styles.productImage}><ProductArtwork product={product}/>
+          {variants.length>0 && <span className={styles.productBadge} data-stock={available}>{available?"In stock":"Sold out"}</span>}
+        </div>
+      </button>
+      <div className={styles.productCardInfo}>
+        <div><span className={styles.productBrand}>{product.brands?.name||product.departments?.name}</span>
+          <button className={styles.wishIcon} disabled={saving!==null} aria-pressed={saved}
+            aria-label={`${saved?"Remove from wishlist":"Add to wishlist"}: ${product.name}`}
+            onClick={()=>void toggleWishlist(product)}>{saving===product.id?"…":saved?"♥":"♡"}</button>
+        </div>
+        <button className={styles.productName} onClick={()=>void openProduct(product)}>{product.name}</button>
+        <strong>{priceLabel(variants)}</strong>
+        <button className={styles.optionLink} onClick={()=>void openProduct(product)}>{available?"Choose options":"View details"} <span aria-hidden="true">↗</span></button>
+      </div>
+    </article>
+  }
+
+  return <main className={styles.store} onKeyDown={event=>{
+    if(event.key!=="Escape"||zoom.current?.open)return;
+    if(selected)closeDetail();else if(cartOpen)setCartOpen(false);else setMobileMenuOpen(false);
+  }}>
     <div className={styles.announcement}>Delivery and Click & Collect options are available at checkout</div>
     <header className={styles.header}>
       <Link href="/customer" className={styles.logo} aria-label="ProGear home"><span className={styles.logoMark}><img src="/images/progear-mark.svg" alt="" /></span><span><strong>PROGEAR</strong><small>PH SPORTS CENTER</small></span></Link>
@@ -431,7 +535,7 @@ export default function CustomerPage() {
         <button type="button" className={styles.mobileMenuToggle} onClick={() => setMobileMenuOpen((open) => !open)} aria-label={mobileMenuOpen ? "Close menu" : "Open menu"} aria-expanded={mobileMenuOpen} aria-controls="customer-mobile-menu">{mobileMenuOpen ? "×" : "☰"}</button>
         <button className={styles.accountButton} onClick={() => setSection("account")} aria-label="Account">{token ? (profile?.full_name?.slice(0, 1).toUpperCase() || "A") : "Sign in"}</button>
         {token && <button className={styles.rewardButton} onClick={() => setSection("rewards")}>Rewards</button>}
-        <button className={styles.bagButton} onClick={() => setCartOpen(true)} aria-label={`Shopping bag, ${cartCount} items`}>Bag <span>{cartCount}</span></button>
+        <button className={styles.bagButton} onClick={() => {setMobileMenuOpen(false);setCartOpen(true)}} aria-label={`Shopping bag, ${cartCount} items`}>Bag <span>{cartCount}</span></button>
       </div>
     </header>
     <nav id="customer-mobile-menu" className={styles.mobileMenu} aria-label="Customer menu" hidden={!mobileMenuOpen}>
@@ -471,22 +575,28 @@ export default function CustomerPage() {
         )}
       </section>
       <section className={styles.catalog} id="catalog" aria-busy={loadingCatalog}>
-        <div className={styles.catalogHeading}><div><span className={styles.kicker}>THE PROGEAR EDIT</span><h2>{departmentId ? departments.find((d) => String(d.id) === departmentId)?.name || "Shop gear" : "Gear up for more"}</h2><p>Pick your sport. We’ll help you find the right fit.</p></div><span className={styles.resultCount} aria-live="polite">{loadingCatalog ? "Loading products…" : catalogError ? "Catalog unavailable" : `${products.length} ${products.length === 1 ? "item" : "items"}`}</span></div>
+        <div className={styles.catalogHeading}><div><span className={styles.kicker}>THE PROGEAR EDIT</span><h2>{departmentId ? departments.find((d) => String(d.id) === departmentId)?.name || "Shop gear" : "Gear up for more"}</h2><p>Pick your sport. We’ll help you find the right fit.</p></div><span className={styles.resultCount} aria-live="polite">{loadingCatalog ? "Loading products…" : catalogError ? "Catalog unavailable" : `${results.length} ${results.length === 1 ? "item" : "items"}`}</span></div>
         <div className={styles.filterBar}>
-          <form className={styles.searchForm} onSubmit={(event) => { event.preventDefault(); setSearch(query.trim()); }}><input ref={searchInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search product, brand, SKU..." aria-label="Search products"/><button aria-label="Search">⌕</button></form>
-          <select aria-label="Filter by department" value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}><option value="">All departments</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select>
-          {activityOptions.length > 0 && <select aria-label="Filter by activity" value={activityId} onChange={(event) => setActivityId(event.target.value)}><option value="">All activities</option>{activityOptions.map((activity) => <option key={activity.id} value={activity.id}>{activity.name}</option>)}</select>}
-          <select aria-label="Filter by brand" value={brandId} onChange={(event) => setBrandId(event.target.value)}><option value="">All brands</option>{brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</select>
-          <select aria-label="Sort products" value={sort} onChange={(event) => setSort(event.target.value)}><option value="name_asc">Featured</option><option value="newest">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select>
+          <form className={styles.searchForm} onSubmit={(event) => { event.preventDefault(); setSearch(query.trim()); }}><input type="search" ref={searchInputRef} value={query} onChange={(event) => {setQuery(event.target.value);setLimit(48)}} placeholder="Search products, brands or SKUs" aria-label="Search products"/><button aria-label="Search">Search</button></form>
+          <select aria-label="Filter by department" value={departmentId} onChange={(event) => { setDepartmentId(event.target.value); setLimit(48) }}><option value="">All departments</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select>
+          {activityOptions.length > 0 && <select aria-label="Filter by activity" value={activityId} onChange={(event) => { setActivityId(event.target.value); setLimit(48) }}><option value="">All activities</option>{activityOptions.map((activity) => <option key={activity.id} value={activity.id}>{activity.name}</option>)}</select>}
+          <select aria-label="Filter by brand" value={brandId} onChange={(event) => { setBrandId(event.target.value); setLimit(48) }}><option value="">All brands</option>{brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</select>
+          <select aria-label="Sort products" value={sort} onChange={(event) => { setSort(event.target.value); setLimit(48) }}><option value="name_asc">Name: A–Z</option><option value="name_desc">Name: Z–A</option><option value="newest">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select>
           <label className={styles.stockFilter}><input type="checkbox" checked={availableOnly} onChange={(event) => setAvailableOnly(event.target.checked)}/> In stock</label>
-          {(search || departmentId || activityId || brandId || availableOnly) && <button type="button" className={styles.clearFilters} onClick={clearCatalogFilters}>Clear filters</button>}
+          {options.map(({key,values})=><select key={key} aria-label={"Filter by "+key} value={filters[key]} onChange={event=>changeFacet(key,event.target.value)}>
+            <option value="">All {key}s</option>{values.map(value=><option key={value}>{value}</option>)}
+          </select>)}
         </div>
-        {loadingCatalog ? <div className={styles.loadingGrid} role="status" aria-label="Loading products">{Array.from({ length: 8 }, (_, i) => <div key={i} className={styles.skeleton}/>)}</div> : catalogError ? <div className={styles.errorPanel} role="alert"><strong>We couldn’t load the catalog.</strong><span>{catalogError}</span><button type="button" onClick={() => void loadCatalog()}>Try again</button></div> : products.length ? <div className={styles.productGrid}>{products.map((product) => <article className={styles.productCard} key={product.id}>
-          <button className={styles.productImageButton} onClick={() => void openProduct(product)} aria-label={`View ${product.name}`}><div className={styles.productImage}><ProductArtwork product={product} /><span className={styles.productBadge}>{product.product_variants.some((variant) => variant.available) ? "IN STOCK" : "SOLD OUT"}</span></div></button>
-          <div className={styles.productCardInfo}><div><span className={styles.productBrand}>{product.brands?.name || product.departments?.name || "PROGEAR"}</span><button className={styles.wishIcon} onClick={() => void toggleWishlist(product)} aria-label={wishlist.some((item) => item.id === product.id) ? "Remove from wishlist" : "Add to wishlist"}>{wishlist.some((item) => item.id === product.id) ? "♥" : "♡"}</button></div><button className={styles.productName} onClick={() => void openProduct(product)}>{product.name}</button><span className={styles.productRating}>{product.total_reviews ? `★ ${Number(product.average_rating).toFixed(1)} · ${product.total_reviews} reviews` : "View details & reviews"}</span><strong>{product.product_variants?.length ? money(Math.min(...product.product_variants.map((variant) => Number(variant.price)))) : "View options"}</strong></div>
-        </article>)}</div> : (search || departmentId || activityId || brandId || availableOnly) ? <div className={styles.emptyState}><img src="/images/empty-search.svg" alt=""/><h3>No products match these filters</h3><p>Try a different activity, department, brand, or search term.</p><button type="button" onClick={clearCatalogFilters}>Clear filters</button></div> : <div className={styles.emptyState}><img src="/images/empty-catalog.svg" alt=""/><h3>No active products to show</h3><p>The catalog is currently empty. Products will appear here when they are available.</p></div>}
-        {hasMoreProducts && !loadingCatalog && !catalogError && <button type="button" className={styles.secondaryButton} onClick={() => void loadMoreProducts()} disabled={loadingMoreProducts} aria-busy={loadingMoreProducts}>{loadingMoreProducts ? "Loading more products…" : "Load more products"}</button>}
-        <div className={styles.catalogFoot}>Showing {products.length} products. Checkout will recheck availability before confirming an order.</div>
+        {(chips.length>0||sort!=="name_asc")&&<div className={styles.chips}>
+          {chips.map(c=><button key={c.name} onClick={c.remove} aria-label={"Remove "+c.name+" filter"}>{c.name}: {c.value} ×</button>)}
+          <button onClick={clearCatalogFilters}>Clear all</button>
+        </div>}
+        {loadingCatalog ? <div className={styles.loadingGrid} role="status" aria-label="Loading products">{Array.from({ length: 8 }, (_, i) => <div key={i} className={styles.skeleton}/>)}</div> : catalogError ? <div className={styles.errorPanel} role="alert"><strong>We couldn’t load the catalog.</strong><span>{catalogError}</span><button type="button" onClick={() => void loadCatalog()}>Try again</button></div> : products.length ? <div className={styles.productGrid}>{products.map(p=>renderCard(p))}
+
+
+        </div> : chips.length ? <div className={styles.emptyState}><img src="/images/empty-search.svg" alt=""/><h3>No products match these filters</h3><p>Try a different activity, department, brand, or search term.</p><button type="button" onClick={clearCatalogFilters}>Clear filters</button></div> : <div className={styles.emptyState}><img src="/images/empty-catalog.svg" alt=""/><h3>No active products to show</h3><p>The catalog is currently empty. Products will appear here when they are available.</p></div>}
+        {limit<results.length&&!loadingCatalog&&!catalogError&&<button type="button" className={styles.secondaryButton} onClick={()=>setLimit(n=>n+48)}>Load more products</button>}
+        <div className={styles.catalogFoot}>Showing {products.length} of {results.length} products. Checkout will recheck availability before confirming an order.</div>
       </section>
       <section className={styles.serviceBand}><div><span>01</span><strong>Find your fit</strong><p>Explore product details and variant options.</p></div><div><span>02</span><strong>Choose how you get it</strong><p>Delivery or Click & Collect, at checkout.</p></div><div><span>03</span><strong>Track your order</strong><p>See payment and fulfillment updates in your account.</p></div></section>
     </>}
@@ -502,7 +612,7 @@ export default function CustomerPage() {
         {authError && <div className={styles.formError} role="alert">{authError}</div>}{notice && <div className={styles.formNotice} role="status">{notice}</div>}
         {recoveringPassword ? <button type="button" className={styles.primaryButton} disabled={busy} onClick={() => void requestPasswordRecovery()}>{busy ? "Please wait…" : "Send reset link"}</button> : <button className={styles.primaryButton} disabled={busy}>{busy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create account"}</button>}
       </form></div> : <div className={styles.profileLayout}><form className={styles.profileCard} onSubmit={saveProfile}><div className={styles.cardHeader}><div><span className={styles.kicker}>PROFILE DETAILS</span><h2>Personal information</h2></div><button type="button" className={styles.textButton} onClick={() => void signOut()}>Sign out</button></div><label>Full name<input required value={profileForm.full_name} onChange={(event) => setProfileForm({ ...profileForm, full_name: event.target.value })}/></label><label>Email address<input value={profile?.email || email} readOnly/><small>Email changes are managed through your verified sign-in identity.</small></label><label>Phone<input type="tel" value={profileForm.phone} onChange={(event) => setProfileForm({ ...profileForm, phone: event.target.value })}/></label><label>Default delivery address<textarea rows={3} value={profileForm.address} onChange={(event) => setProfileForm({ ...profileForm, address: event.target.value })}/></label>{profileNotice && <div className={styles.formNotice}>{profileNotice}</div>}<button className={styles.primaryButton} disabled={busy}>{busy ? "Saving…" : "Save profile"}</button></form><div className={styles.profileAside}><div className={styles.pointsCard}><span>YOUR POINTS</span><strong>{loyalty?.points_balance ?? "—"}</strong><p>Current rewards balance</p><button onClick={() => setSection("rewards")}>View rewards →</button></div><div className={styles.accountEmail}><span>Signed in as</span><strong>{profile?.email || email}</strong></div></div></div>)}
-      {section === "wishlist" && (!token ? <div className={styles.emptyState}><span>♡</span><h3>Save gear for later</h3><p>Sign in to keep your wishlist across devices.</p><button onClick={() => setSection("account")}>Sign in</button></div> : wishlist.length ? <div className={styles.productGrid}>{wishlist.map((product) => <article className={styles.productCard} key={product.id}><button className={styles.productImageButton} onClick={() => void openProduct(product)}><div className={styles.productImage}><ProductArtwork product={product} /></div></button><div className={styles.productCardInfo}><div><span className={styles.productBrand}>{product.brands?.name || "PROGEAR"}</span><button className={styles.wishIcon} onClick={() => void toggleWishlist(product)}>♥</button></div><button className={styles.productName} onClick={() => void openProduct(product)}>{product.name}</button><strong>{product.product_variants?.length ? money(Math.min(...product.product_variants.map((variant) => Number(variant.price)))) : "View options"}</strong><button className={styles.inlineAction} onClick={() => void openProduct(product)}>Choose options</button></div></article>)}</div> : <div className={styles.emptyState}><span>♡</span><h3>Your wishlist is ready</h3><p>Tap the heart on anything you like and find it here.</p><button onClick={() => setSection("shop")}>Explore the shop</button></div>)}
+      {section === "wishlist" && (!token ? <div className={styles.emptyState}><span>♡</span><h3>Save gear for later</h3><p>Sign in to keep your wishlist across devices.</p><button onClick={() => setSection("account")}>Sign in</button></div> : wishStatus==="loading" ? <p role="status">Loading saved gear…</p> : wishStatus==="error"? <div className={styles.errorPanel} role="alert">Unable to load your wishlist. <button onClick={()=>retryWishlist(n=>n+1)}>Try again</button></div> : wishlist.length ? <div className={styles.productGrid}>{wishlist.map(p=>renderCard(p,true))}</div> : <div className={styles.emptyState}><span>♡</span><h3>Your wishlist is ready</h3><p>Tap the heart on anything you like and find it here.</p><button onClick={() => setSection("shop")}>Explore the shop</button></div>)}
       {section === "orders" && (!token ? <div className={styles.emptyState}><h3>Sign in to view orders</h3><p>Your order history is private to your account.</p><button onClick={() => setSection("account")}>Sign in</button></div> : orderDetail ? <div className={styles.orderDetail}><button className={styles.backButton} onClick={() => setOrderDetail(null)}>← All orders</button><div className={styles.orderTitle}><div><span className={styles.kicker}>ORDER DETAILS</span><h2>{orderDetail.order.order_number || `Order #${orderDetail.order.id}`}</h2><p>Placed {new Date(orderDetail.order.created_at).toLocaleDateString("en-PH", { dateStyle: "long" })}</p></div><span className={styles.statusPill}>{orderDetail.fulfillment?.status || orderDetail.order.status}</span></div><div className={styles.orderColumns}><div className={styles.orderCard}><h3>Items</h3>{orderDetail.items.map((item) => <div className={styles.orderLine} key={item.id}><div className={styles.orderThumb}><ProductArtwork product={item.product} /></div><div><strong>{item.product?.name || "Product"}</strong><span>{item.variant?.sku || `Variant ${item.variant_id}`} · Qty {item.quantity}</span><button className={styles.textButton} onClick={() => setReviewDraft({ product_id: item.product?.id || 0, sale_item_id: item.id, rating: 5, review_text: "" })}>Write a review</button></div><b>{money(item.subtotal - item.discount_amount)}</b></div>)}<div className={styles.orderTotal}><span>Order total</span><strong>{money(orderDetail.order.total_amount)}</strong></div></div><div className={styles.orderCard}><h3>Delivery & payment</h3><p><b>Fulfillment</b><br/>{orderDetail.fulfillment?.fulfillment_method || orderDetail.order.fulfillment_method} · {orderDetail.fulfillment?.status || orderDetail.order.status}</p>{orderDetail.fulfillment?.tracking_number && <p><b>Tracking number</b><br/>{orderDetail.fulfillment.tracking_number}</p>}<p><b>Payment</b><br/>{orderDetail.payment?.payment_method || orderDetail.order.payment_method} · {orderDetail.payment?.status || orderDetail.order.payment_status}</p>{orderDetail.order.shipping_address && <p><b>Delivery address</b><br/>{orderDetail.order.shipping_address}</p>}<div className={styles.timeline}>{orderDetail.fulfillment_history.map((event, index) => <div key={`${event.created_at}-${index}`}><i/><span><b>{event.new_status.replaceAll("_", " ")}</b><small>{new Date(event.created_at).toLocaleString("en-PH")}</small></span></div>)}</div></div></div></div> : orders.length ? <div className={styles.ordersList}>{orders.map((order) => <button className={styles.orderRow} key={order.id} onClick={() => void showOrder(order.id)}><span className={styles.orderGlyph}>PG</span><span className={styles.orderMain}><strong>{order.order_number || `Order #${order.id}`}</strong><small>{new Date(order.created_at).toLocaleDateString("en-PH", { dateStyle: "medium" })} · {order.payment_method}</small></span><span className={styles.statusPill}>{order.status}</span><strong>{money(order.total_amount)}</strong><span className={styles.arrow}>→</span></button>)}</div> : <div className={styles.emptyState}><span>▤</span><h3>No orders yet</h3><p>Your orders and their updates will show up here.</p><button onClick={() => setSection("shop")}>Start shopping</button></div>)}
       {section === "rewards" && (!token ? <div className={styles.emptyState}><h3>Sign in to see rewards</h3><button onClick={() => setSection("account")}>Sign in</button></div> : <div className={styles.rewardsLayout}><div className={styles.rewardsHero}><span className={styles.kicker}>PROGEAR REWARDS</span><h2>Every play<br/>counts.</h2><p>Your points balance is managed from completed purchases and returns.</p><div><strong>{loyalty?.points_balance ?? 0}</strong><span>POINTS BALANCE</span></div><small>Estimated redemption value {money(loyalty?.redemption_value)}</small></div><div className={styles.rewardsLedger}><h3>Recent activity</h3>{loyaltyTransactions.length ? loyaltyTransactions.map((item, index) => <div className={styles.ledgerRow} key={`${item.created_at}-${index}`}><span><strong>{item.description || item.transaction_type}</strong><small>{new Date(item.created_at).toLocaleDateString("en-PH")}</small></span><b className={item.points_change < 0 ? styles.negativePoints : ""}>{item.points_change > 0 ? "+" : ""}{item.points_change}</b></div>) : <p className={styles.mutedText}>Your rewards activity will appear here.</p>}</div></div>)}
     </section>}
@@ -514,9 +624,17 @@ export default function CustomerPage() {
       {cart.length > 0 && <><div className={styles.cartSummary}><div><span>Subtotal</span><strong>{money(cartTotal)}</strong></div><p>Delivery, discount, and tax are calculated at checkout.</p></div><form className={styles.checkoutForm} onSubmit={placeOrder}><h3>Delivery & payment</h3><label>How would you like to receive it?<select value={checkoutForm.fulfillment_method} onChange={(event) => setCheckoutForm({ ...checkoutForm, fulfillment_method: event.target.value })}><option>Delivery</option><option>Click &amp; Collect</option></select></label>{checkoutForm.fulfillment_method === "Delivery" && <label>Delivery address<textarea required rows={2} value={checkoutForm.shipping_address || profileForm.address} onChange={(event) => setCheckoutForm({ ...checkoutForm, shipping_address: event.target.value })} placeholder="Street, barangay, city, province"/></label>}<label>Payment method<select value={checkoutForm.payment_method} onChange={(event) => setCheckoutForm({ ...checkoutForm, payment_method: event.target.value })}><option>COD</option><option>E-wallet</option><option>Card</option><option>Bank Transfer</option><option>QR Payment</option><option>Over-the-Counter</option><option>Cash</option></select></label>{checkoutMessage && <div className={styles.formNotice}>{checkoutMessage}</div>}<button className={styles.primaryButton} disabled={busy}>{!token ? "Sign in to checkout" : busy ? "Placing order…" : `Place order · ${money(cartTotal)} subtotal`}</button>{!token && <button type="button" className={styles.secondaryButton} onClick={() => { setCartOpen(false); setSection("account"); }}>Sign in or create an account</button>}</form></>}
     </aside></div>}
 
-    {selected && <div className={styles.overlay} onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null); }}><section className={styles.productDialog} role="dialog" aria-modal="true" aria-label={`${selected.name} details`}><button className={styles.closeButton} onClick={() => setSelected(null)} aria-label="Close details">×</button><div className={styles.detailImage}><ProductArtwork product={selected} /></div><div className={styles.detailBody}><span className={styles.kicker}>{selected.brands?.name || selected.departments?.name || "PROGEAR"}</span><h2>{selected.name}</h2><span className={styles.productRating}>{selected.total_reviews ? `★ ${Number(selected.average_rating).toFixed(1)} · ${selected.total_reviews} reviews` : "Be the first to review"}</span><p className={styles.detailDescription}>{selected.description?.trim() || "A detailed product description has not been added yet. Please contact the store team if you need more information before choosing."}</p><div className={styles.specGrid}>{[["Department", selected.departments?.name], ["Brand", selected.brands?.name], ["For", selected.product_audiences?.map((item) => item.audience).join(", ")], ["Activities", selected.product_activities?.map((item) => activityNames.find((activity) => activity.id === item.activity_id)?.name).filter(Boolean).join(", ")], ["Materials", [...new Set(selected.product_variants.map((variant) => variant.material).filter(Boolean))].join(", ")]].filter((item) => item[1]).map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div><div className={styles.detailVariantTitle}><b>Choose a size or option</b><span>{selectedVariant ? money(selectedVariant.price) : "Unavailable"}</span></div><div className={styles.variantList}>{selected.product_variants.map((variant) => <button key={variant.id} className={selectedVariant?.id === variant.id ? styles.variantSelected : ""} disabled={!variant.available} onClick={() => setSelectedVariant(variant)}><span>{[variant.size, variant.color, variant.material].filter(Boolean).join(" · ") || variant.sku || `Option ${variant.id}`}</span><small>{variant.available ? money(variant.price) : "Out of stock"}</small></button>)}</div><div className={styles.detailActions}><button className={styles.primaryButton} disabled={!selectedVariant?.available} onClick={() => selectedVariant && addToCart(selected, selectedVariant)}>{selectedVariant?.available ? "Add to bag" : "Currently unavailable"}</button><button className={styles.secondaryButton} onClick={() => void toggleWishlist(selected)}>{wishlist.some((item) => item.id === selected.id) ? "♥ Saved" : "♡ Save"}</button></div><div className={styles.reviewsPreview}><h3>Customer reviews <span>{detailReviews.length}</span></h3>{detailReviews.length ? detailReviews.slice(0, 3).map((review, index) => <div key={`${review.created_at}-${index}`} className={styles.reviewLine}><strong>{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</strong><p>{review.review_text || "Verified purchase"}</p><small>{new Date(review.created_at).toLocaleDateString("en-PH", { dateStyle: "medium" })}</small></div>) : <p className={styles.mutedText}>Reviews from verified purchases will appear here after moderation.</p>}</div></div></section></div>}
+    {selected && <div className={styles.overlay} onMouseDown={(event) => { if (event.target === event.currentTarget) closeDetail(); }}><section className={styles.productDialog} role="dialog" aria-modal="true" aria-label={`${selected.name} details`}><button className={styles.closeButton} onClick={() => closeDetail()} aria-label="Close details">×</button><button type="button" className={styles.detailImage} onClick={()=>zoom.current?.showModal()} aria-label="Enlarge product image"><ProductArtwork product={selected}/><span>Enlarge ↗</span></button>
+      <dialog className={styles.zoom} ref={zoom} aria-label={selected.name+" enlarged image"} onClick={()=>zoom.current?.close()}>
+        <button type="button" aria-label="Close enlarged image">×</button><ProductArtwork product={selected}/>
+      </dialog><div className={styles.detailBody}><span className={styles.kicker}>{selected.brands?.name || selected.departments?.name || "PROGEAR"}</span><h2>{selected.name}</h2><span className={styles.productRating}>{selected.total_reviews ? `★ ${Number(selected.average_rating).toFixed(1)} · ${selected.total_reviews} reviews` : "Be the first to review"}</span><p className={styles.detailDescription}>{selected.description?.trim() || "A detailed product description has not been added yet. Please contact the store team if you need more information before choosing."}</p><div className={styles.specGrid}>{[["Department", selected.departments?.name], ["Brand", selected.brands?.name], ["For", selected.product_audiences?.map((item) => item.audience).join(", ")], ["Activities", selected.product_activities?.map((item) => activityNames.find((activity) => activity.id === item.activity_id)?.name).filter(Boolean).join(", ")], ["Materials", [...new Set((selected.product_variants??[]).map((variant) => variant.material).filter(Boolean))].join(", ")]].filter((item) => item[1]).map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div><div className={styles.detailVariantTitle}><b>Choose a variant</b><span>{selectedVariant ? money(selectedVariant.price) : "Unavailable"}</span></div>{detailStatus&&<p role="status">{detailStatus} {detailStatus.startsWith("Could")&&<button className={styles.inlineAction} onClick={()=>void openProduct(selected)}>Retry</button>}</p>}
+      <div className={styles.variantList}>{!detailStatus&&(selected.product_variants??[]).map((variant) => <button aria-pressed={selectedVariant?.id===variant.id} key={variant.id} className={selectedVariant?.id === variant.id ? styles.variantSelected : ""} disabled={!variant.available} onClick={() => setSelectedVariant(variant)}><span>{[variant.size, variant.color, variant.material].filter(Boolean).join(" · ") || variant.sku || `Option ${variant.id}`}</span><small>{variant.available ? money(variant.price) : "Out of stock"}</small></button>)}</div>{!detailStatus&&!selectedVariant&&<p role="status">No available variants.</p>}
+      <div className={styles.detailActions}><button className={styles.primaryButton} disabled={!selectedVariant?.available} onClick={() => selectedVariant && addToCart(selected, selectedVariant)}>{selectedVariant?.available ? "Add to bag" : "Currently unavailable"}</button><button className={styles.secondaryButton} disabled={saving!==null} onClick={() => void toggleWishlist(selected)}>{wishlist.some((item) => item.id === selected.id) ? "♥ Saved" : "♡ Save"}</button></div>{selectedVariant&&<section className={styles.specSection}><h3>{selected.departments?.name} specifications</h3>
+      <dl>{detailsFor(selectedVariant).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>}
+      <div className={styles.reviewsPreview}><h3>Customer reviews <span>{detailReviews.length}</span></h3>{detailReviews.length ? detailReviews.slice(0, 3).map((review, index) => <div key={`${review.created_at}-${index}`} className={styles.reviewLine}><strong>{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</strong><p>{review.review_text || "Verified purchase"}</p><small>{new Date(review.created_at).toLocaleDateString("en-PH", { dateStyle: "medium" })}</small></div>) : <p className={styles.mutedText}>Reviews from verified purchases will appear here after moderation.</p>}</div></div></section></div>}
 
     {reviewDraft && <div className={styles.overlay} onMouseDown={(event) => { if (event.target === event.currentTarget) setReviewDraft(null); }}><form className={styles.reviewDialog} onSubmit={submitReview}><button type="button" className={styles.closeButton} onClick={() => setReviewDraft(null)} aria-label="Close review">×</button><span className={styles.kicker}>SHARE YOUR EXPERIENCE</span><h2>Review this gear</h2><label>Rating<select value={reviewDraft.rating} onChange={(event) => setReviewDraft({ ...reviewDraft, rating: Number(event.target.value) })}>{[5,4,3,2,1].map((rating) => <option key={rating} value={rating}>{rating} stars</option>)}</select></label><label>Your review <span className={styles.optional}>(optional)</span><textarea maxLength={2000} rows={5} value={reviewDraft.review_text} onChange={(event) => setReviewDraft({ ...reviewDraft, review_text: event.target.value })}/></label><p className={styles.mutedText}>Reviews are checked before they appear on the product page.</p><button className={styles.primaryButton} disabled={busy}>{busy ? "Submitting…" : "Submit review"}</button></form></div>}
   </main>;
 }
+
 

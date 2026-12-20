@@ -109,3 +109,81 @@
   .footerLinks { width: 100%; flex-wrap: wrap; gap: 8px 20px; order: 4; }
 }
 
+
+/* Customer storefront */
+.store {font-family: "Segoe UI", Arial, sans-serif; line-height:1.5; font-size:15px}
+.store :is(input,select,textarea,button){font-family:inherit}
+.store :is(button,input,select,textarea,a):focus-visible{outline:3px solid #558046;outline-offset:3px}
+.store button:disabled {cursor:not-allowed;opacity:.6}
+.store :is(.primaryButton,.secondaryButton){min-height:44px;border-radius:8px;font-size:14px;font-weight:650}
+.store :is(.mutedText,.detailDescription,.cartSummary p,.formNotice,.emptyState p,.catalogFoot,.orderLine,.accountForm label,.checkoutForm label){font-size:14px;line-height:1.55}
+.store :is(.departmentHeading,.activityHeading,.catalogHeading) p{font-size:14px;color:#57685f}
+.store .catalog{scroll-margin-top:84px}
+.filterBar {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:20px 0}
+.filterBar .searchForm{grid-column:1/-1;display:flex;min-width:0;width:100%;height:48px;overflow:hidden;border-radius:9px;background:white}
+.searchForm:focus-within{box-shadow:0 0 0 2px var(--forest)}
+.searchForm input{font-size:15px}
+.searchForm button{width:auto;background:var(--forest);color:white;font-size:14px;font-weight:600;padding-inline:22px}
+.filterBar select,.filterBar .stockFilter{width:100%;min-width:0;height:44px;border:1px solid #d8e0da;border-radius:8px;font-size:14px;padding:0 12px;color:var(--forest);background:white}
+.filterBar .stockFilter{display:flex;align-items:center;gap:8px;cursor:pointer}
+.stockFilter input{accent-color:var(--forest);width:17px;height:17px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
+.chips button{background:#edf4e8;color:var(--forest);border:0;border-radius:24px;padding:9px 14px;font-size:13px;max-width:100%;overflow-wrap:anywhere}
+.chips button:last-child{background:transparent;text-decoration:underline;font-weight:650}
+.productGrid{gap:20px}
+.productGrid .productCard{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:14px;background:white;overflow:hidden}
+.productCard .productImage{aspect-ratio:1;background:white;border-bottom:1px solid #eff1ec;border-radius:0}
+.productCard .productImage img{width:100%;height:100%;position:absolute;inset:0;padding:8%;object-fit:contain;transition:transform .2s}
+.productBadge{border-radius:20px;background:#eff7df;color:#25492e;letter-spacing:.02em;font-size:11px;z-index:1}
+.productBadge[data-stock=false]{color:#754033;background:#fff0eb}
+.productCard .productCardInfo{display:flex;flex:1;flex-direction:column;align-items:stretch;padding:6px 16px 16px}
+.productCardInfo>div{display:flex;align-items:center;justify-content:space-between}
+.productCardInfo .productBrand{font-size:11px;letter-spacing:.07em;color:#56675e;overflow-wrap:anywhere}
+.productCardInfo .wishIcon{width:44px;height:44px;flex-shrink:0;font-size:24px;color:var(--forest);border-radius:50%;margin-right:-7px}
+.wishIcon[aria-pressed=true]{background:#eff5e4}
+.productCardInfo .productName{font-size:16px;font-weight:650;color:#173f31;line-height:1.35;margin:0 0 8px;overflow-wrap:anywhere;text-align:left}
+.productCardInfo>strong{margin-top:auto;font-size:16px;color:var(--forest)}
+.optionLink{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--forest);font-weight:650;background:#f2f6ee;border:none;border-radius:7px;margin-top:14px;padding:10px 12px;min-height:43px}
+.optionLink:hover,.optionLink:focus-visible{background:var(--lime)}
+.productDialog{border-radius:15px;overscroll-behavior:contain;grid-template-columns: minmax(0,1fr) minmax(0,1.15fr)}
+.productDialog .detailImage{border:none;padding:0;background:white;position:relative;cursor:zoom-in;min-height:0;align-self:start;aspect-ratio:1;width:100%}
+.detailImage img{position:absolute;inset:0;padding:6%}
+.detailImage>span:last-child{position:absolute;bottom:10px;right:14px;border:1px solid var(--line);border-radius:20px;padding:7px 12px;color:var(--forest);background:#ffffffef;font-size:13px}
+.zoom{position:fixed;inset:0;margin:auto;background:white;width:min(95vw,92dvh);max-height:94dvh;border:0;border-radius:12px;padding:0;cursor:zoom-out}
+.zoom::backdrop{background:#09251ede}
+.zoom img{width:100%;height:auto}
+.zoom button{position:absolute;right:10px;top:10px;width:44px;height:44px;border-radius:50%;background:var(--forest);color:white;border:0;font-size:24px}
+.detailBody{min-width:0;overflow-wrap:anywhere}
+.detailBody :is(.productRating,.specGrid strong,.detailVariantTitle,.variantList button,.variantList small){font-size:13px}
+.detailBody .variantList{max-height:215px}
+.variantList button{min-height:45px;border-radius:8px;align-items:center}
+.variantList button[aria-pressed=true]{background:#f0f8dc;border:2px solid var(--forest);color:var(--forest)}
+.variantList button:disabled{background:#f4f4f3}
+.specSection{margin:24px 0}
+.specSection h3{font-size:16px;color:var(--forest);margin-bottom:10px}
+.specSection dl>div{display:grid;grid-template-columns:1fr 1.3fr;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.specSection dt{color:#59685e}
+.specSection dd{margin:0;font-weight:600}
+@media(min-width:761px){.productDialog .detailImage{position:sticky;top:0}}
+@media(max-width:760px){
+  .store .filterBar{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .store .filterBar select{min-width:0;width:100%;padding:0 6px;font-size:13px}
+  .store .searchForm input{font-size:16px}
+  .store .productGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .productCard .productCardInfo{padding:3px 10px 10px}
+  .productCardInfo .productName,.productCardInfo>strong{font-size:14px}
+  .productCardInfo .productBrand{font-size:10px}
+  .productCardInfo .optionLink{padding:8px;font-size:12px}
+  .productBadge{left:6px;top:6px;padding:4px 7px;font-size:10px}
+  .store .productDialog{grid-template-columns:minmax(0,1fr);max-height:94dvh;width:96vw}
+  .productDialog .detailImage{width:min(100%,38dvh);margin:auto}
+  .productDialog .detailBody{padding:18px}
+  .detailBody h2{font-size:23px}
+  .store .headerActions{gap:4px}
+  .store .mobileMenu:not([hidden]){position:sticky;top:65px;z-index:19}
+  .store .mobileMenu button{font-size:14px}
+  .store .catalog{scroll-margin-top:70px}
+  .store .detailActions{position:sticky;bottom:0;background:white;padding-block:10px;z-index:1}
+}
+@media(max-width:380px){.store .header{padding-inline:8px}.store .logo small{display:none}.store .optionLink span{display:none}}
+
