@@ -312,7 +312,7 @@ def get_customer_order_details(
             admin_supabase
             .table("order_fulfillments")
             .select(
-                "fulfillment_method, status, tracking_number, assigned_at, "
+                "id, fulfillment_method, status, tracking_number, assigned_at, "
                 "accepted_at, ready_at, shipped_at, completed_at, created_at"
             )
             .eq("sale_id", sale_id)
