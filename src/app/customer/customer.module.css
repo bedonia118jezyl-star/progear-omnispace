@@ -235,3 +235,58 @@
   .store .errorPanel span { min-width:0;overflow-wrap:anywhere }
 }
 @media(prefers-reduced-motion:reduce){.productGrid .productCard { transition:none }}
+
+/* Purchase controls and selected-item checkout */
+.detailQuantity { display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:650;font-size:14px;color:var(--forest) }
+.detailQuantity input { width:108px;min-height:44px;padding:8px 10px;border:1px solid #cdd7cc;border-radius:8px;background:white;font-size:16px;color:var(--forest) }
+.purchaseError { margin:7px 0;color:#8a4738;font-size:13px;line-height:1.45;overflow-wrap:anywhere }
+.detailActions { display:grid!important;grid-template-columns:1.2fr 1.2fr .85fr;gap:8px }
+.detailActions button { padding:10px 8px;min-height:46px;white-space:normal }
+.cartDrawer { width:min(560px,100vw);overscroll-behavior:contain }
+.cartDrawer .drawerHeader { flex-shrink:0;position:sticky;top:0;z-index:4;background:white;min-height:78px;padding:18px 22px;border-bottom:1px solid var(--line) }
+.cartDrawer .drawerHeader h2 { font-size:23px;margin:0;line-height:1.2 }
+.cartDrawer .drawerHeader p { margin:4px 35px 0 0 }
+.selectAll { display:flex;align-items:center;gap:10px;margin:12px 22px 0;font-size:14px;font-weight:650;color:var(--forest) }
+.selectAll input,.bagRow>input { width:20px;height:20px;accent-color:var(--forest);flex:none }
+.bagRow { display:grid;grid-template-columns:auto 82px minmax(0,1fr);align-items:start;gap:11px;padding:16px 0;border-bottom:1px solid var(--line) }
+.bagRow:not(:has(>input)) { grid-template-columns:82px minmax(0,1fr) }
+.bagRow>input { margin:5px 0 0 }
+.bagRow .cartThumb { width:82px;height:82px;display:grid;place-items:center;background:white;border:1px solid var(--line);border-radius:8px;overflow:hidden }
+.bagRow .cartThumb img { width:100%;height:100%;object-fit:contain }
+.bagRow .cartLineBody { min-width:0;gap:7px }
+.bagRow .cartLineBody>strong { font-size:16px;color:var(--forest);line-height:1.35 }
+.bagRow .cartLineBody>span { font-size:13px;color:#53645b;line-height:1.4;overflow-wrap:anywhere }
+.bagVariant { display:grid;gap:4px;font-size:13px;color:var(--forest);font-weight:600 }
+.bagVariant select { width:100%;height:42px;border:1px solid #cdd7cc;border-radius:7px;background:white;padding:6px;color:var(--forest);font-size:14px;text-overflow:ellipsis }
+.bagQty { display:flex;flex-wrap:wrap;align-items:center;gap:6px }
+.bagQty button,.bagQty input { min-height:42px;border:1px solid #cdd7cc;border-radius:7px;background:white;text-align:center;color:var(--forest);font-size:15px }
+.bagQty button { min-width:42px;font-weight:700 }
+.bagQty input { width:60px;min-width:0;padding-inline:3px }
+.bagQty .removeItem { border:0;text-decoration:underline;font-size:13px;padding:7px;min-width:0 }
+.cartDrawer .purchaseError,.cartDrawer .purchaseStatus { padding:8px 20px;margin:4px 0;font-size:13px }
+.bagRow .purchaseError { padding:0 }
+.cartDrawer .cartSummary>div { font-size:15px;gap:14px;margin:8px 0 }
+.cartDrawer .cartSummary>div:last-of-type { font-size:17px;font-weight:700;color:var(--forest) }
+.cartDrawer .checkoutForm h3 { font-size:19px }
+.cartDrawer .checkoutForm select,.cartDrawer .checkoutForm textarea { min-height:44px;border-radius:8px;font-size:15px }
+.cartDrawer .checkoutForm>button { width:100%;margin-top:8px }
+.uncertainCheckout { display:grid;gap:8px }
+@media(max-width:760px){
+ .detailActions { grid-template-columns:1fr 1fr!important }
+ .detailActions>button:last-child { grid-column:1/-1 }
+ .cartDrawer .drawerHeader { padding:16px }
+ .cartDrawer .drawerHeader h2 { font-size:21px }
+ .bagRow { grid-template-columns:auto 62px minmax(0,1fr);gap:8px }
+ .bagRow:not(:has(>input)) { grid-template-columns:62px minmax(0,1fr) }
+ .bagRow .cartThumb { width:62px;height:62px }
+ .bagQty button,.bagQty input { min-height:44px;font-size:16px }
+ .bagVariant select,.cartDrawer .checkoutForm select,.cartDrawer .checkoutForm textarea { font-size:16px }
+}
+.detailActions .primaryButton,.detailActions .secondaryButton { width:100%;margin:0 }
+.confirmedCharges { display:grid;gap:7px;margin:14px 0;color:#59685e;font-size:14px }
+.confirmedCharges>div { display:flex;justify-content:space-between;gap:12px }
+@media(max-width:760px){
+ .detailActions { grid-template-columns:1.1fr 1.1fr .8fr!important }
+ .detailActions>button:last-child { grid-column:auto }
+ .detailActions button { padding:10px 5px;font-size:13px }
+}

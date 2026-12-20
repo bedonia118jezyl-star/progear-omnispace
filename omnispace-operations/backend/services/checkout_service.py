@@ -38,30 +38,33 @@ def create_online_order(
         payment = None
 
         if order and order.get("sale_id") and order.get("total_amount", 0) > 0:
-            payment_response = (
-                admin_supabase
-                .table("payment_transactions")
-                .select("id, payment_method, amount, status, expires_at")
-                .eq("sale_id", order["sale_id"])
-                .maybe_single()
-                .execute()
-            )
+            try:
+                payment_response = (
+                    admin_supabase
+                    .table("payment_transactions")
+                    .select("id, payment_method, amount, status, expires_at")
+                    .eq("sale_id", order["sale_id"])
+                    .maybe_single()
+                    .execute()
+                )
 
-            payment_record = payment_response.data
+                payment_record = payment_response.data
 
-            if payment_record:
-                is_offline = payment_method in ("COD", "Cash")
+                if payment_record:
+                    is_offline = payment_method in ("COD", "Cash")
 
-                payment = {
-                    **payment_record,
-                    "simulation": True,
-                    "payment_flow": (
-                        "offline" if is_offline else "simulated"
-                    ),
-                    "available_actions": (
-                        [] if is_offline else ["Successful", "Failed"]
-                    )
-                }
+                    payment = {
+                        **payment_record,
+                        "simulation": True,
+                        "payment_flow": (
+                            "offline" if is_offline else "simulated"
+                        ),
+                        "available_actions": (
+                            [] if is_offline else ["Successful", "Failed"]
+                        )
+                    }
+            except Exception:
+                logger.exception("Order created; optional payment detail lookup failed")
 
         return {
             "message": "Order created successfully.",

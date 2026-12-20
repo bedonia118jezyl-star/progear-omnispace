@@ -43,12 +43,22 @@ def attach_product_rating_summaries(products: list):
 
 
 def _set_availability(product):
-    # Read stock per variant to avoid truncating a catalog-wide stock query.
+    # Online orders must be fulfilled from one eligible active location.
+    # Expose only the largest available quantity, not internal stock rows.
     for variant in product.get("product_variants", []):
-        locations = variant.pop("inventory_stock") or []
-        variant["available"] = any(
-            row["quantity_on_hand"] > row["quantity_reserved"] for row in locations
+        locations = variant.pop("inventory_stock", None) or []
+        available_quantity = max(
+            (
+                max(0, row["quantity_on_hand"] - row["quantity_reserved"])
+                for row in locations
+                if (row.get("inventory_locations") or {}).get("is_active")
+                and (row.get("inventory_locations") or {}).get("code")
+                in {"CENTRAL-WH", "MAIN-STORE"}
+            ),
+            default=0,
         )
+        variant["available_quantity"] = available_quantity
+        variant["available"] = available_quantity > 0
 
 
 def get_active_products(
@@ -75,7 +85,7 @@ def get_active_products(
                 "*, "
                 "departments(*), "
                 "brands(*), "
-                "product_variants(*, inventory_stock(quantity_on_hand, quantity_reserved)), "
+                "product_variants(*, inventory_stock(quantity_on_hand, quantity_reserved, inventory_locations(code, is_active))), "
                 "product_audiences(*), "
                 "product_activities(activity_id)"
             )
@@ -256,7 +266,7 @@ def get_active_product(product_id: int):
                 "*, "
                 "departments(*), "
                 "brands(*), "
-                "product_variants(*, inventory_stock(quantity_on_hand, quantity_reserved)), "
+                "product_variants(*, inventory_stock(quantity_on_hand, quantity_reserved, inventory_locations(code, is_active))), "
                 "product_audiences(*), "
                 "product_activities(activity_id)"
             )
