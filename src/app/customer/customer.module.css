@@ -357,8 +357,8 @@
  .trackingActions button{flex:1 1 auto}.pendingBanner{flex-wrap:wrap}.discountInput{flex-wrap:wrap}.discountInput button{flex:1 1 100%}
 }
 @media print{
- body:has([data-print-receipt]) *{visibility:hidden!important}
- body:has([data-print-receipt]) [data-print-receipt],body:has([data-print-receipt]) [data-print-receipt] *{visibility:visible!important}
- [data-print-receipt]{position:absolute!important;inset:0 auto auto 0!important;width:100%!important;box-shadow:none!important;border:0!important;background:white!important;box-sizing:border-box}
- [data-print-receipt] button{display:none!important}
+ .store:has(.trackingCard[data-print-receipt]) *{visibility:hidden!important}
+ .store .trackingCard[data-print-receipt],.store .trackingCard[data-print-receipt] *{visibility:visible!important}
+ .trackingCard[data-print-receipt]{position:absolute!important;inset:0 auto auto 0!important;width:100%!important;box-shadow:none!important;border:0!important;background:white!important;box-sizing:border-box}
+ .trackingCard[data-print-receipt] button{display:none!important}
 }
