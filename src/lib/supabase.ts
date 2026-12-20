@@ -45,7 +45,14 @@ if (!resolvedProject || parsedSupabaseUrl.protocol !== (isLocal ? "http:" : "htt
   throw new Error("Supabase URL is not an approved target for NEXT_PUBLIC_PROGEAR_ENV.");
 }
 
+// Keep customer storage and auth events separate from the staff MFA session.
+const customerPortal = typeof window !== "undefined" &&
+  /^\/customer(?:\/|$)/.test(window.location.pathname);
+
 export const supabase = createClient(
   supabaseUrl,
-  supabasePublishableKey
+  supabasePublishableKey,
+  customerPortal
+    ? { auth: { storageKey: `sb-${resolvedProject}-customer-auth-token` } }
+    : undefined
 );
