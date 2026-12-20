@@ -1,0 +1,35 @@
+.bi{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;color:#173f31;font-size:14px}
+.bi h2,.bi h3,.bi p{margin:0}
+.bi h3{font-size:16px;font-weight:700}
+.bi :is(p,small,.bi-scale,.bi-line>span,.bi-cards span){color:#50665b;font-size:13px;line-height:1.55}
+.bi :is(.bi-actions,.bi-line,nav,.bi-tools,form){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bi .bi-line{justify-content:space-between}
+.bi :is(button,summary){font-size:13px;cursor:pointer}
+.bi button{padding:7px 12px;border:1px solid #cbd9cf;background:white;color:#205139}
+.bi button:is([aria-pressed=true],.bi-primary){background:#184a37;color:white;border-color:#184a37}
+.bi button[aria-pressed=true]{box-shadow:inset 0 -3px #ccee74}
+.bi :is(.bi-box,.bi-tools,.bi-cards article){background:white;border:1px solid #dae3da;border-radius:12px;min-width:0;padding:17px}
+.bi .bi-tools,.bi form{align-items:end;gap:12px}
+.bi label{font-weight:600;font-size:12px;display:grid;gap:6px;max-width:100%}
+.bi select{width:clamp(150px,13vw,225px);font-weight:400}
+.bi-cards,.bi-panels{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr))}
+.bi-cards article{display:flex;flex-direction:column;gap:6px}
+.bi-cards strong{font-size:clamp(18px,1.45vw,24px);letter-spacing:-.035em;overflow-wrap:anywhere}
+.bi-cards article:first-child{background:#173f31;color:#dbf797}
+.bi-cards article:first-child :is(span,small){color:#e3efe6}
+.bi-panels{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bi svg{width:100%;display:block;touch-action:pan-y}
+.bi input[type=range]{width:100%;margin-block:10px}
+.bi .bi-scale{font-size:11px}
+.bi-bar{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin-top:13px;font-size:13px}
+.bi-bar i{grid-column:1/-1;background:#edf1eb}
+.bi-bar i,.bi-bar em{display:block;height:7px;border-radius:6px}
+.bi-bar em{background:#267353}
+.bi .bi-note{background:#eaf0e6;border-left:3px solid #7f9a44;padding:12px 16px;border-radius:5px;line-height:1.6}
+.bi summary{font-weight:700;padding:4px}
+.bi-scroll{margin-block:12px;overflow:auto}
+.bi .bi-scroll th button{border:0;padding:0;background:transparent}
+.bi td:first-child{min-width:145px}
+.bi-photo{width:42px;height:42px;display:inline-block;margin-right:10px;vertical-align:middle}
+@media(max-width:850px){.bi-panels{grid-template-columns:minmax(0,1fr)}.bi .bi-tools>*:not(button),.bi label,.bi select{width:100%}.bi .bi-tools,.bi .bi-box{padding:13px}}
+@media print{.operations:has(.bi) :is(.sidebar,.topbar,.app-footer,.bi-actions,.bi-tools,nav,input){display:none}.operations:has(.bi) .main-area{margin:0}.bi article{break-inside:avoid}.bi .bi-scroll{overflow:visible}.bi table{font-size:9px}}
