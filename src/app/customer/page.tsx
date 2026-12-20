@@ -7,7 +7,7 @@ import Link from "next/link";
 import type { Session } from "@supabase/supabase-js";
 import { availableQuantity, bagKey, pendingKey, quantityIssue, mergeLines, merchandiseSubtotal, removePurchased, validQuantity } from "./purchase-state";
 import ProductArtwork from "../../components/ProductArtwork";
-import { supabase } from "../../lib/supabase";
+import { customerSupabase as supabase } from "../../lib/customer-supabase";
 import styles from "./customer.module.css";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
@@ -453,8 +453,10 @@ export default function CustomerPage() {
         setNotice("Account created. If email confirmation is enabled, verify your email before signing in.");
         setAuthMode("login");
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email: authForm.email.trim(), password: authForm.password });
+        const { data, error } = await supabase.auth.signInWithPassword({ email: authForm.email.trim(), password: authForm.password });
         if (error) throw error;
+        if (!data.session) throw new Error("No active session was returned. Please sign in again.");
+        setAuthForm(current => ({ ...current, password: "" }));
         setSection("account");
       }
     } catch (err) { setAuthError(err instanceof Error ? err.message : "Unable to authenticate."); }
@@ -484,7 +486,11 @@ export default function CustomerPage() {
     }
   }
 
-  async function signOut() { await supabase.auth.signOut(); setSection("shop"); setOrderDetail(null); setNotice("You have signed out."); }
+  async function signOut() {
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) { setNotice(error.message || "Unable to sign out. Please try again."); return; }
+    setSection("shop"); setOrderDetail(null); setNotice("You have signed out.");
+  }
 
   async function freshProduct(id:number){
     return request<Product>(`/products/${id}`,{cache:"no-store"},false);
