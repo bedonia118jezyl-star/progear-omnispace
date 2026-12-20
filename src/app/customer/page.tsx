@@ -18,20 +18,13 @@ type OrderDetail = { order: Order & { shipping_address?: string }; items: Array<
 type CartLine = { variant_id: number; quantity: number; product: Product; variant: Variant };
 type Section = "shop" | "wishlist" | "orders" | "account" | "rewards";
 
-const activityTile = (name: string) => {
-  const value = name.toLowerCase();
-  if (value.includes("basket")) return { backgroundImage: "url('/images/activity-editorial-grid.png')", backgroundPosition: "100% 0%" };
-  if (value.includes("football") || value.includes("soccer")) return { backgroundImage: "url('/images/activity-editorial-grid.png')", backgroundPosition: "0% 100%" };
-  if (value.includes("run") || value.includes("jog")) return { backgroundImage: "url('/images/activity-editorial-grid.png')", backgroundPosition: "0% 0%" };
-  if (["fitness", "gym", "strength", "training", "weight"].some((term) => value.includes(term))) return { backgroundImage: "url('/images/activity-editorial-grid.png')", backgroundPosition: "100% 100%" };
-  return { backgroundImage: "linear-gradient(135deg, #315f43, #173f31)" };
-};
+const activityImage = (name: string) =>
+  `/images/activity-${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")}.webp`;
 
 const departmentFallbacks = [
   "Sports Equipment", "Sports Apparel", "Sports Footwear", "Fitness & Training",
   "Balls & Games Accessories", "Protective Gear", "Sports Bags & Accessories", "Camping & Outdoor Gear",
 ];
-const activityFallbacks = ["Running", "Basketball", "Football & Soccer", "Fitness & Strength"];
 
 const departmentImage = (name: string) => {
   const value = name.toLowerCase();
@@ -269,14 +262,10 @@ export default function CustomerPage() {
     ].slice(0, 8);
   }, [departments]);
 
-  const activityTiles = useMemo(() => {
-    const actual = activityOptions.slice(0, 8);
-    const names = new Set(actual.map((activity) => activity.name.trim().toLowerCase()));
-    return [
-      ...actual.map((activity) => ({ ...activity, isCatalogActivity: true })),
-      ...activityFallbacks.filter((name) => !names.has(name.toLowerCase())).map((name) => ({ id: null, name, isCatalogActivity: false })),
-    ].slice(0, 8);
-  }, [activityOptions]);
+  const [activityPage, setActivityPage] = useState(0);
+  const pageCount = Math.ceil(activityOptions.length / 8);
+  const currentPage = activityPage < pageCount ? activityPage : 0;
+  const activityTiles = activityOptions.slice(currentPage * 8, currentPage * 8 + 8);
 
   function browseDepartment(department: { id: number | null; name: string; isCatalogDepartment: boolean }) {
     setActivityId(""); setBrandId(""); setSearch(""); setQuery("");
@@ -288,13 +277,9 @@ export default function CustomerPage() {
     document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" });
   }
 
-  function browseActivity(activity: { id: number | null; name: string; isCatalogActivity: boolean }) {
+  function browseActivity(activity: { id: number }) {
     setDepartmentId(""); setBrandId(""); setSearch(""); setQuery("");
-    if (activity.isCatalogActivity && activity.id !== null) setActivityId(String(activity.id));
-    else {
-      setActivityId("");
-      setNotice(`${activity.name} browsing will be available when activity records are loaded in staging.`);
-    }
+    setActivityId(String(activity.id));
     document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" });
   }
 
@@ -467,7 +452,22 @@ export default function CustomerPage() {
       <section className={styles.departmentSection} aria-labelledby="department-heading"><div className={styles.departmentHeading}><span className={styles.kicker}>FIND YOUR SPORT</span><h2 id="department-heading">Shop by department</h2><p>Browse the eight ProGear shopping departments.</p></div><div className={styles.departmentGrid}>{categoryNames.map((department) => <button type="button" key={`${department.name}-${department.id ?? "editorial"}`} className={styles.departmentCard} aria-label={`Browse ${department.name}`} onClick={() => browseDepartment(department)}><img src={departmentImage(department.name)} alt="" loading="lazy"/><span>{department.name}</span><b aria-hidden="true">↗</b></button>)}</div></section>
       <section className={styles.activitySection} aria-labelledby="activity-heading">
         <div className={styles.activityHeading}><span className={styles.kicker}>PLAY YOUR WAY</span><h2 id="activity-heading">Shop by activity</h2><p>Explore gear for the sports and training you enjoy.</p></div>
-        <div className={styles.activityGrid}>{activityTiles.map((activity) => <button type="button" key={`${activity.name}-${activity.id ?? "editorial"}`} className={styles.activityCard} style={activityTile(activity.name)} aria-label={`Browse ${activity.name}`} onClick={() => browseActivity(activity)}><span>{activity.name}</span><b aria-hidden="true">↗</b></button>)}</div>
+        <div className={styles.activityGrid}>
+          {activityTiles.map(activity => (
+            <button type="button" key={activity.id} className={styles.activityCard}
+              aria-label={`Browse ${activity.name}`} onClick={() => browseActivity(activity)}>
+              <img src={activityImage(activity.name)} alt="" loading="lazy" decoding="async" />
+              <span>{activity.name}</span><b aria-hidden="true">↗</b>
+            </button>
+          ))}
+        </div>
+        {pageCount > 1 && (
+          <nav className={styles.activityPager} aria-label="Activity pages">
+            <button type="button" aria-label="Previous activities" onClick={() => setActivityPage((currentPage + pageCount - 1) % pageCount)}>←</button>
+            <span aria-live="polite">{currentPage + 1} / {pageCount}</span>
+            <button type="button" aria-label="Next activities" onClick={() => setActivityPage((currentPage + 1) % pageCount)}>→</button>
+          </nav>
+        )}
       </section>
       <section className={styles.catalog} id="catalog" aria-busy={loadingCatalog}>
         <div className={styles.catalogHeading}><div><span className={styles.kicker}>THE PROGEAR EDIT</span><h2>{departmentId ? departments.find((d) => String(d.id) === departmentId)?.name || "Shop gear" : "Gear up for more"}</h2><p>Pick your sport. We’ll help you find the right fit.</p></div><span className={styles.resultCount} aria-live="polite">{loadingCatalog ? "Loading products…" : catalogError ? "Catalog unavailable" : `${products.length} ${products.length === 1 ? "item" : "items"}`}</span></div>
@@ -518,3 +518,4 @@ export default function CustomerPage() {
     {reviewDraft && <div className={styles.overlay} onMouseDown={(event) => { if (event.target === event.currentTarget) setReviewDraft(null); }}><form className={styles.reviewDialog} onSubmit={submitReview}><button type="button" className={styles.closeButton} onClick={() => setReviewDraft(null)} aria-label="Close review">×</button><span className={styles.kicker}>SHARE YOUR EXPERIENCE</span><h2>Review this gear</h2><label>Rating<select value={reviewDraft.rating} onChange={(event) => setReviewDraft({ ...reviewDraft, rating: Number(event.target.value) })}>{[5,4,3,2,1].map((rating) => <option key={rating} value={rating}>{rating} stars</option>)}</select></label><label>Your review <span className={styles.optional}>(optional)</span><textarea maxLength={2000} rows={5} value={reviewDraft.review_text} onChange={(event) => setReviewDraft({ ...reviewDraft, review_text: event.target.value })}/></label><p className={styles.mutedText}>Reviews are checked before they appear on the product page.</p><button className={styles.primaryButton} disabled={busy}>{busy ? "Submitting…" : "Submit review"}</button></form></div>}
   </main>;
 }
+
