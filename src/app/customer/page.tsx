@@ -24,10 +24,26 @@ const emptyFacets = {size:"",color:"",material:""};
 const clean = (s?: string|null) => (s||"").normalize("NFKC").trim().replace(/\s+/g," ").replace(/\s*\/\s*/g,"/");
 const norm = (s?: string|null) => clean(s).toLowerCase();
 const collator = new Intl.Collator("en",{numeric:true,sensitivity:"base"});
-const labelFor = (key:string) => key.replace(/_/g," ").replace(/^./,c=>c.toUpperCase());
+const labelFor = (key:string) => key.replace(/([a-z])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").replace(/^./,c=>c.toUpperCase()).replace(/\b(sku|uv|upf|eva|pvc|mm|cm|kg)\b/gi,word=>/^(mm|cm|kg)$/i.test(word)?word.toLowerCase():word.toUpperCase());
+const validPrice = (value:Variant["price"]) => value != null && String(value).trim() !== "" && Number.isFinite(Number(value)) && Number(value)>=0;
+const variantPrice = (variant:Variant) => validPrice(variant.price) ? money(variant.price) : "Price unavailable";
+function facetValues(variants:Variant[],key:Facet) {
+  const values=new Map<string,string>();
+  for(const variant of variants){
+    const value=clean(variant[key]);
+    if(value&&!values.has(norm(value))) values.set(norm(value),value);
+  }
+  return [...values.values()].sort(collator.compare);
+}
+function chooseFacetVariant(variants:Variant[],selected:Variant|null,key:Facet,value:string) {
+  const candidates=variants.filter(v=>v.available&&norm(v[key])===norm(value));
+  const score=(v:Variant)=>facets.filter(k=>k!==key&&norm(v[k])===norm(selected?.[k])).length;
+  return candidates.sort((a,b)=>score(b)-score(a)||a.id-b.id)[0];
+}
+const variantLabel=(variant:Variant)=>[variant.size,variant.color,variant.material].map(clean).filter(Boolean).join(" · ")||variant.sku||`Option ${variant.id}`;
 function priced(variants: Variant[]) {
   const inStock = variants.filter(v=>v.available);
-  return (inStock.length ? inStock : variants).map(v=>Number(v.price)).filter(Number.isFinite);
+  return (inStock.length ? inStock : variants).filter(v=>validPrice(v.price)).map(v=>Number(v.price));
 }
 function priceLabel(variants: Variant[]) {
   const prices=priced(variants);
@@ -37,8 +53,13 @@ function priceLabel(variants: Variant[]) {
 function detailsFor(v:Variant|null) {
   if(!v) return [];
   const fields:Record<string,unknown>={size:v.size,color:v.color,material:v.material,sku:v.sku};
+  const fieldKeys=new Set(Object.entries(fields).filter(([,value])=>value!=null&&value!=="").map(([key])=>key));
   for(const [key,value] of Object.entries(v.attributes??{})){
-    if(!fields[key] && !/^(id|price|stock|quantity|cost|sku|image|internal)/i.test(key)) fields[key]=value;
+    const canonical=key.replace(/([a-z])([A-Z])/g,"$1_$2").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
+    if(canonical&&!fieldKeys.has(canonical)&&!/^(id|price|stock|quantity|cost|sku|image|internal)/.test(canonical)){
+      fields[canonical]=value;
+      fieldKeys.add(canonical);
+    }
   }
   return Object.entries(fields).flatMap(([key,value])=>{
     const text=Array.isArray(value)?value.filter(x=>typeof x==="string"||typeof x==="number").join(", "):
@@ -80,6 +101,7 @@ export default function CustomerPage() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [catalog,setProducts]=useState<Product[]>([]);
   const [filters,setFilters]=useState(emptyFacets);
+  const [filtersOpen,setFiltersOpen]=useState(false);
   const [limit,setLimit]=useState(48);
   const [saving,setSaving]=useState<number|null>(null);
   const [detailStatus,setDetailStatus]=useState("");
@@ -100,33 +122,45 @@ export default function CustomerPage() {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [catalogError, setCatalogError] = useState("");
-  const options=useMemo(()=>facets.map(key=>{
-    const values=new Map<string,string>();
-    for(const p of catalog) for(const v of p.product_variants){
-      const val=clean(v[key]);
-      if(val && !values.has(norm(val))) values.set(norm(val),val);
-    }
-    return {key,values:Array.from(values.values()).sort(collator.compare)};
-  }),[catalog]);
-  const results=useMemo(()=>{
+  const matchingProducts=useMemo(()=>{
     const terms=norm(search).split(" ").filter(Boolean);
-    const list=catalog.flatMap(p=>{
+    return catalog.flatMap(p=>{
       if(departmentId && String(p.department_id)!==departmentId) return [];
       if(brandId && String(p.brand_id)!==brandId) return [];
       if(activityId && !p.product_activities?.some(a=>String(a.activity_id)===activityId)) return [];
       const haystack=norm([p.name,p.description,p.brands?.name,p.departments?.name].join(" "));
-      const variants=p.product_variants.filter(v=>
-        (!availableOnly||v.available) && facets.every(k=>!filters[k]||norm(v[k])===norm(filters[k])) &&
+      const variants=p.product_variants.filter(v=>(!availableOnly||v.available)&&
         terms.every(t=>haystack.includes(t)||norm([v.sku,v.color,v.material,v.size].join(" ")).includes(t)));
+      return variants.length?[{...p,product_variants:variants}]:[];
+    });
+  },[catalog,search,departmentId,brandId,activityId,availableOnly]);
+  const options=useMemo(()=>facets.map(key=>{
+    const variants=matchingProducts.flatMap(p=>p.product_variants.filter(v=>
+      facets.every(k=>k===key||!filters[k]||norm(v[k])===norm(filters[k]))));
+    const values=facetValues(variants,key);
+    if(filters[key]&&!values.includes(filters[key])) {
+      const existing=values.findIndex(value=>norm(value)===norm(filters[key]));
+      if(existing>=0)values[existing]=filters[key];
+      else values.push(filters[key]);
+    }
+    return {key,values:values.sort(collator.compare)};
+  }),[matchingProducts,filters]);
+  const results=useMemo(()=>{
+    const list=matchingProducts.flatMap(p=>{
+      const variants=p.product_variants.filter(v=>facets.every(k=>!filters[k]||norm(v[k])===norm(filters[k])));
       return variants.length?[{...p,product_variants:variants}]:[];
     });
     return list.sort((a,b)=>{
       const byName=collator.compare(a.name,b.name)||a.id-b.id;
       if(sort==="newest")return Date.parse(b.created_at||"")-Date.parse(a.created_at||"")||byName;
-      if(sort.startsWith("price"))return (sort==="price_asc"?1:-1)*(Math.min(...priced(a.product_variants))-Math.min(...priced(b.product_variants)))||byName;
+      if(sort.startsWith("price")){
+        const ap=priced(a.product_variants),bp=priced(b.product_variants);
+        if(!ap.length||!bp.length)return Number(!ap.length)-Number(!bp.length)||byName;
+        return (sort==="price_asc"?1:-1)*(Math.min(...ap)-Math.min(...bp))||byName;
+      }
       return sort==="name_desc"?-byName:byName;
     });
-  },[catalog,search,filters,departmentId,brandId,activityId,availableOnly,sort]);
+  },[matchingProducts,filters,sort]);
   const products=results.slice(0,limit);
   const chips=[
     {name:"Search",value:search,remove:()=>{setSearch("");setQuery("")}},
@@ -437,7 +471,7 @@ export default function CustomerPage() {
       const details = await request<Product>(`/products/${product.id}`, {}, false);
       if(seq!==detailSeq.current)return;
       setSelected(details);setDetailStatus("");
-      setSelectedVariant(details.product_variants.find(v=>v.id===preferred&&v.available)??details.product_variants.find(v=>v.available)??null);
+      setSelectedVariant(details.product_variants.find(v=>v.id===preferred&&v.available)??details.product_variants.find(v=>v.available)??details.product_variants[0]??null);
 
       const [reviewResult, activityResult] = await optionalDetails;
       if(seq!==detailSeq.current)return;
@@ -578,14 +612,17 @@ export default function CustomerPage() {
         <div className={styles.catalogHeading}><div><span className={styles.kicker}>THE PROGEAR EDIT</span><h2>{departmentId ? departments.find((d) => String(d.id) === departmentId)?.name || "Shop gear" : "Gear up for more"}</h2><p>Pick your sport. We’ll help you find the right fit.</p></div><span className={styles.resultCount} aria-live="polite">{loadingCatalog ? "Loading products…" : catalogError ? "Catalog unavailable" : `${results.length} ${results.length === 1 ? "item" : "items"}`}</span></div>
         <div className={styles.filterBar}>
           <form className={styles.searchForm} onSubmit={(event) => { event.preventDefault(); setSearch(query.trim()); }}><input type="search" ref={searchInputRef} value={query} onChange={(event) => {setQuery(event.target.value);setLimit(48)}} placeholder="Search products, brands or SKUs" aria-label="Search products"/><button aria-label="Search">Search</button></form>
+          <button type="button" className={styles.filterToggle} aria-expanded={filtersOpen} aria-controls="catalog-filters" onClick={()=>setFiltersOpen(open=>!open)}>{filtersOpen?"Hide filters":"Filters"}{chips.length>0?` (${chips.length})`:""} <span aria-hidden="true">{filtersOpen?"−":"+"}</span></button>
+          <div id="catalog-filters" className={styles.filterControls} data-open={filtersOpen}>
           <select aria-label="Filter by department" value={departmentId} onChange={(event) => { setDepartmentId(event.target.value); setLimit(48) }}><option value="">All departments</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select>
           {activityOptions.length > 0 && <select aria-label="Filter by activity" value={activityId} onChange={(event) => { setActivityId(event.target.value); setLimit(48) }}><option value="">All activities</option>{activityOptions.map((activity) => <option key={activity.id} value={activity.id}>{activity.name}</option>)}</select>}
           <select aria-label="Filter by brand" value={brandId} onChange={(event) => { setBrandId(event.target.value); setLimit(48) }}><option value="">All brands</option>{brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</select>
           <select aria-label="Sort products" value={sort} onChange={(event) => { setSort(event.target.value); setLimit(48) }}><option value="name_asc">Name: A–Z</option><option value="name_desc">Name: Z–A</option><option value="newest">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select>
           <label className={styles.stockFilter}><input type="checkbox" checked={availableOnly} onChange={(event) => setAvailableOnly(event.target.checked)}/> In stock</label>
           {options.map(({key,values})=><select key={key} aria-label={"Filter by "+key} value={filters[key]} onChange={event=>changeFacet(key,event.target.value)}>
-            <option value="">All {key}s</option>{values.map(value=><option key={value}>{value}</option>)}
+            <option value="">{`All ${key}s`}</option>{values.map(value=><option key={value}>{value}</option>)}
           </select>)}
+          </div>
         </div>
         {(chips.length>0||sort!=="name_asc")&&<div className={styles.chips}>
           {chips.map(c=><button key={c.name} onClick={c.remove} aria-label={"Remove "+c.name+" filter"}>{c.name}: {c.value} ×</button>)}
@@ -594,7 +631,7 @@ export default function CustomerPage() {
         {loadingCatalog ? <div className={styles.loadingGrid} role="status" aria-label="Loading products">{Array.from({ length: 8 }, (_, i) => <div key={i} className={styles.skeleton}/>)}</div> : catalogError ? <div className={styles.errorPanel} role="alert"><strong>We couldn’t load the catalog.</strong><span>{catalogError}</span><button type="button" onClick={() => void loadCatalog()}>Try again</button></div> : products.length ? <div className={styles.productGrid}>{products.map(p=>renderCard(p))}
 
 
-        </div> : chips.length ? <div className={styles.emptyState}><img src="/images/empty-search.svg" alt=""/><h3>No products match these filters</h3><p>Try a different activity, department, brand, or search term.</p><button type="button" onClick={clearCatalogFilters}>Clear filters</button></div> : <div className={styles.emptyState}><img src="/images/empty-catalog.svg" alt=""/><h3>No active products to show</h3><p>The catalog is currently empty. Products will appear here when they are available.</p></div>}
+        </div> : chips.length ? <div className={styles.emptyState}><img src="/images/empty-search.svg" alt=""/><h3>No products match these filters</h3><p>Try changing your search, size, color, material or stock filters.</p><button type="button" onClick={clearCatalogFilters}>Clear filters</button></div> : <div className={styles.emptyState}><img src="/images/empty-catalog.svg" alt=""/><h3>No active products to show</h3><p>The catalog is currently empty. Products will appear here when they are available.</p></div>}
         {limit<results.length&&!loadingCatalog&&!catalogError&&<button type="button" className={styles.secondaryButton} onClick={()=>setLimit(n=>n+48)}>Load more products</button>}
         <div className={styles.catalogFoot}>Showing {products.length} of {results.length} products. Checkout will recheck availability before confirming an order.</div>
       </section>
@@ -627,9 +664,32 @@ export default function CustomerPage() {
     {selected && <div className={styles.overlay} onMouseDown={(event) => { if (event.target === event.currentTarget) closeDetail(); }}><section className={styles.productDialog} role="dialog" aria-modal="true" aria-label={`${selected.name} details`}><button className={styles.closeButton} onClick={() => closeDetail()} aria-label="Close details">×</button><button type="button" className={styles.detailImage} onClick={()=>zoom.current?.showModal()} aria-label="Enlarge product image"><ProductArtwork product={selected}/><span>Enlarge ↗</span></button>
       <dialog className={styles.zoom} ref={zoom} aria-label={selected.name+" enlarged image"} onClick={()=>zoom.current?.close()}>
         <button type="button" aria-label="Close enlarged image">×</button><ProductArtwork product={selected}/>
-      </dialog><div className={styles.detailBody}><span className={styles.kicker}>{selected.brands?.name || selected.departments?.name || "PROGEAR"}</span><h2>{selected.name}</h2><span className={styles.productRating}>{selected.total_reviews ? `★ ${Number(selected.average_rating).toFixed(1)} · ${selected.total_reviews} reviews` : "Be the first to review"}</span><p className={styles.detailDescription}>{selected.description?.trim() || "A detailed product description has not been added yet. Please contact the store team if you need more information before choosing."}</p><div className={styles.specGrid}>{[["Department", selected.departments?.name], ["Brand", selected.brands?.name], ["For", selected.product_audiences?.map((item) => item.audience).join(", ")], ["Activities", selected.product_activities?.map((item) => activityNames.find((activity) => activity.id === item.activity_id)?.name).filter(Boolean).join(", ")], ["Materials", [...new Set((selected.product_variants??[]).map((variant) => variant.material).filter(Boolean))].join(", ")]].filter((item) => item[1]).map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div><div className={styles.detailVariantTitle}><b>Choose a variant</b><span>{selectedVariant ? money(selectedVariant.price) : "Unavailable"}</span></div>{detailStatus&&<p role="status">{detailStatus} {detailStatus.startsWith("Could")&&<button className={styles.inlineAction} onClick={()=>void openProduct(selected)}>Retry</button>}</p>}
-      <div className={styles.variantList}>{!detailStatus&&(selected.product_variants??[]).map((variant) => <button aria-pressed={selectedVariant?.id===variant.id} key={variant.id} className={selectedVariant?.id === variant.id ? styles.variantSelected : ""} disabled={!variant.available} onClick={() => setSelectedVariant(variant)}><span>{[variant.size, variant.color, variant.material].filter(Boolean).join(" · ") || variant.sku || `Option ${variant.id}`}</span><small>{variant.available ? money(variant.price) : "Out of stock"}</small></button>)}</div>{!detailStatus&&!selectedVariant&&<p role="status">No available variants.</p>}
-      <div className={styles.detailActions}><button className={styles.primaryButton} disabled={!selectedVariant?.available} onClick={() => selectedVariant && addToCart(selected, selectedVariant)}>{selectedVariant?.available ? "Add to bag" : "Currently unavailable"}</button><button className={styles.secondaryButton} disabled={saving!==null} onClick={() => void toggleWishlist(selected)}>{wishlist.some((item) => item.id === selected.id) ? "♥ Saved" : "♡ Save"}</button></div>{selectedVariant&&<section className={styles.specSection}><h3>{selected.departments?.name} specifications</h3>
+      </dialog><div className={styles.detailBody}><span className={styles.kicker}>{selected.brands?.name || selected.departments?.name || "PROGEAR"}</span><h2>{selected.name}</h2><span className={styles.productRating}>{selected.total_reviews ? `★ ${Number(selected.average_rating).toFixed(1)} · ${selected.total_reviews} reviews` : "Be the first to review"}</span><p className={styles.detailDescription}>{selected.description?.trim() || "A detailed product description has not been added yet. Please contact the store team if you need more information before choosing."}</p><div className={styles.specGrid}>{[["Department", selected.departments?.name], ["Brand", selected.brands?.name], ["For", selected.product_audiences?.map((item) => item.audience).join(", ")], ["Activities", selected.product_activities?.map((item) => activityNames.find((activity) => activity.id === item.activity_id)?.name).filter(Boolean).join(", ")], ["Materials", [...new Set((selected.product_variants??[]).map((variant) => variant.material).filter(Boolean))].join(", ")]].filter((item) => item[1]).map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div><div className={styles.detailVariantTitle}><b>Choose a variant</b><span aria-live="polite">{selectedVariant ? variantPrice(selectedVariant) : "Choose options"}</span></div>{detailStatus&&<p role="status">{detailStatus} {detailStatus.startsWith("Could")&&<button className={styles.inlineAction} onClick={()=>void openProduct(selected)}>Retry</button>}</p>}
+      {!detailStatus&&<div className={styles.variantChoices}>
+        {facets.map(key=>{
+          const variants=selected.product_variants??[];
+          const values=facetValues(variants,key);
+          return values.length>0&&<fieldset className={styles.variantGroup} key={key}>
+            <legend>{labelFor(key)}{selectedVariant?.[key]&&<span> · {clean(selectedVariant[key])}</span>}</legend>
+            <div>{values.map(value=>{
+              const available=variants.some(v=>v.available&&norm(v[key])===norm(value));
+              const active=norm(selectedVariant?.[key])===norm(value);
+              return <button type="button" key={value} aria-pressed={active} disabled={!available} title={available?value:`${value} — out of stock`} onClick={()=>{
+                const next=chooseFacetVariant(variants,selectedVariant,key,value);
+                if(next)setSelectedVariant(next);
+              }}>{value}{!available&&<small>Sold out</small>}</button>;
+            })}</div>
+          </fieldset>;
+        })}
+        {(selected.product_variants??[]).length>0&&<label className={styles.exactVariant}>Exact variant
+          <select aria-label="Exact variant" value={selectedVariant?.id??""} onChange={event=>{const next=selected.product_variants.find(v=>String(v.id)===event.target.value);if(next)setSelectedVariant(next)}}>
+            {!selectedVariant&&<option value="">Select an option</option>}
+            {selected.product_variants.map(variant=><option key={variant.id} value={variant.id}>{variantLabel(variant)}{variant.sku&&variantLabel(variant)!==variant.sku?` · ${variant.sku}`:""} · {variantPrice(variant)}{!variant.available?" · Sold out":""}</option>)}
+          </select>
+        </label>}
+        <p className={styles.variantAvailability} data-stock={!!selectedVariant?.available} role="status">{selectedVariant?.available?"In stock":selectedVariant?"This variant is out of stock":"No variants available"}</p>
+      </div>}
+      <div className={styles.detailActions}><button className={styles.primaryButton} disabled={!selectedVariant?.available||!validPrice(selectedVariant.price)} onClick={() => selectedVariant && addToCart(selected, selectedVariant)}>{selectedVariant?.available&&validPrice(selectedVariant.price) ? "Add to bag" : "Currently unavailable"}</button><button className={styles.secondaryButton} disabled={saving!==null} onClick={() => void toggleWishlist(selected)}>{wishlist.some((item) => item.id === selected.id) ? "♥ Saved" : "♡ Save"}</button></div>{selectedVariant&&<section className={styles.specSection}><h3>{selected.departments?.name} specifications</h3>
       <dl>{detailsFor(selectedVariant).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>}
       <div className={styles.reviewsPreview}><h3>Customer reviews <span>{detailReviews.length}</span></h3>{detailReviews.length ? detailReviews.slice(0, 3).map((review, index) => <div key={`${review.created_at}-${index}`} className={styles.reviewLine}><strong>{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</strong><p>{review.review_text || "Verified purchase"}</p><small>{new Date(review.created_at).toLocaleDateString("en-PH", { dateStyle: "medium" })}</small></div>) : <p className={styles.mutedText}>Reviews from verified purchases will appear here after moderation.</p>}</div></div></section></div>}
 
