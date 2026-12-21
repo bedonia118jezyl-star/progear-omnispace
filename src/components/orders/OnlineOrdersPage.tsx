@@ -388,7 +388,7 @@ export default function OnlineOrdersPage({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {[
-          { label: "Total Online Orders", value: totalOrders },
+          { label: "Orders on this page", value: totalOrders },
           { label: "Pending Orders", value: pendingOrders },
           { label: "Active Fulfillments", value: activeOrders },
           { label: "Completed Fulfillments", value: completedOrders },
@@ -409,7 +409,7 @@ export default function OnlineOrdersPage({
       <section className="rounded-xl border bg-white p-5">
         <div className="mb-5">
           <h2 className="text-lg font-semibold">Order Queue</h2>
-            <div className="ops-strip"><button disabled={!offset||loading} onClick={()=>setOffset(offset-50)}>Previous</button>{total} orders · filters apply to page {1+offset/50}<button disabled={offset+50>=total||loading} onClick={()=>setOffset(offset+50)}>Next</button></div>
+            <div className="ops-strip"><button disabled={!offset||loading} onClick={()=>setOffset(offset-50)}>Previous</button>{total.toLocaleString("en-PH")} orders · metrics and filters apply to page {1+offset/50}<button disabled={offset+50>=total||loading} onClick={()=>setOffset(offset+50)}>Next</button></div>
           <p className="text-sm text-gray-500">
             The latest online orders and their fulfillment status.
           </p>

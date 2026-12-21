@@ -3,6 +3,7 @@ import logging
 from fastapi import HTTPException
 from postgrest.exceptions import APIError
 
+from backend.services.product_service import _set_availability
 from backend.supabase_client import admin_supabase
 
 logger = logging.getLogger(__name__)
@@ -12,7 +13,7 @@ def list_managed_products(offset: int = 0, page_size: int = 100, status_filter: 
     try:
         query = (
             admin_supabase.table("products")
-            .select("*, departments(name), brands(name), product_variants(*), product_audiences(audience)")
+            .select("*, departments(name), brands(name), product_variants(*, inventory_stock(quantity_on_hand, quantity_reserved, inventory_locations(code, is_active))), product_audiences(audience)")
             .order("name")
         )
         if status_filter == "active":
@@ -28,6 +29,8 @@ def list_managed_products(offset: int = 0, page_size: int = 100, status_filter: 
         response = query.range(offset, offset + page_size - 1).execute()
         if audience:
             response.data = [p for p in response.data if any(a.get("audience") == audience for a in p.get("product_audiences", []))]
+        for product in response.data or []:
+            _set_availability(product)
         return response.data or []
     except Exception:
         logger.exception("Managed product listing failed")
@@ -38,13 +41,14 @@ def get_managed_product(product_id: int):
     try:
         response = (
             admin_supabase.table("products")
-            .select("*, departments(name), brands(name), product_variants(*), product_audiences(*), product_activities(activity_id)")
+            .select("*, departments(name), brands(name), product_variants(*, inventory_stock(quantity_on_hand, quantity_reserved, inventory_locations(code, is_active))), product_audiences(*), product_activities(activity_id)")
             .eq("id", product_id)
             .maybe_single()
             .execute()
         )
         if not response.data:
             raise HTTPException(status_code=404, detail="Product not found.")
+        _set_availability(response.data)
         return response.data
     except HTTPException:
         raise

@@ -519,6 +519,8 @@ export default function ProductsPage({
         return min === max ? format(min) : `${format(min)} – ${format(max)}`;
     }
 
+    const missingStock = (variants: Variant[] = []) => variants.some(v => v.is_active && typeof v.available !== "boolean");
+
     function availableVariants(variants: Variant[] = []) {
         return variants.filter((variant) => variant.is_active && variant.available).length;
     }
@@ -565,7 +567,7 @@ export default function ProductsPage({
                 <div>
                     <span>In stock variants</span>
                     <strong>
-                        {loading
+                        {loading || error || products.some(p => missingStock(p.product_variants))
                             ? "—"
                             : products.reduce(
                                 (sum, product) =>
@@ -771,7 +773,7 @@ export default function ProductsPage({
                                             <td>{product.brands?.name || "—"}</td>
                                             <td>{variants.length}</td>
                                             <td>{formatPrice(variants)}</td>
-                                            <td>{availableVariants(variants)} / {variants.filter(variant => variant.is_active).length} variants</td>
+                                            <td>{missingStock(variants) ? "—" : availableVariants(variants)} / {variants.filter(variant => variant.is_active).length} variants</td>
                                             <td>
                                                 <span className="product-status">
                                                     {product.is_active ? "Active" : "Inactive"}
@@ -962,7 +964,7 @@ export default function ProductsPage({
                                                                     minimumFractionDigits: 2,
                                                                 })}
                                                             </td>
-                                                            <td>{variant.available ? "In stock" : "Out of stock"}</td>
+                                                            <td>{typeof variant.available !== "boolean" ? "Unavailable" : variant.available ? "In stock" : "Out of stock"}</td>
                                                             <td>{variant.is_active ? "Active" : "Inactive"}</td>
                                                         </tr>
                                                     ))

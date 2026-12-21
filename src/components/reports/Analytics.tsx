@@ -182,7 +182,8 @@ export default function Analytics({permissions,onNavigate}:Props){
  const can=(key:string)=>permissions.includes("*")||permissions.includes(key);
  const allowed=(Object.keys(sections) as Section[]).filter(s=>s==="Reviews"?can("reviews.moderate"):can("reports."+gates[s]+".view"));
  const today=new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Manila"});
- const initial="Last 30 days";
+ // Use the complete synthetic month during the December staging demonstration.
+ const initial=today.startsWith("2026-12-") ? "Last month" : "Last 30 days";
  const [preset,setPreset]=useState(initial),[draft,setDraft]=useState(()=>range(initial,today));
  const [query,setQuery]=useState<Query>({section:allowed[0],a:draft[0],b:draft[1],grain:"day",filters:{},comparison:"Previous period"});
  const [response,setResponse]=useState<{q:Query;report?:Report;prior?:Report;stock?:Report;products?:Report;error?:string;partial?:boolean}>();
@@ -244,7 +245,7 @@ export default function Analytics({permissions,onNavigate}:Props){
  <div className="bi-actions"><button onClick={()=>update({})} disabled={!ready}>Refresh</button>
  {!executive&&<><button onClick={()=>window.print()}>Print</button>{can(exportGate)&&<button className="bi-primary" disabled={!r||!Object.values(t).some(rows=>rows?.length)} onClick={()=>r&&csv(query,r,prior)}>Export CSV</button>}</>}
  {executive&&["reports.dashboard.view","reports.inventory.view","reports.sales.view","reports.customers.view","reports.purchases.view","reports.profit_loss.view"].some(can)&&<button className="bi-primary" onClick={()=>onNavigate("Reports & Analytics")}>Open reports →</button>}</div></header>
- {!executive&&<nav aria-label="Report sections">{allowed.map(s=><button key={s} aria-pressed={s===section} onClick={()=>{setChoices({});update({section:s,filters:s==="Finance"?{Status:"Completed"}:{}})}}>{sections[s]}</button>)}</nav>}
+ {!executive&&<nav aria-label="Report sections">{allowed.map(s=><button key={s} title={sections[s]} aria-label={sections[s]} aria-pressed={s===section} onClick={()=>{setChoices({});update({section:s,filters:s==="Finance"?{Status:"Completed"}:{}})}}>{s}</button>)}</nav>}
  <div className="bi-tools">
  <button onClick={()=>{changeRange(initial,range(initial,today));setQuery(q=>({...q,comparison:"Previous period"}))}}>Reset filters</button>
  <label>Reporting period<select value={preset} onChange={e=>e.target.value==="Custom"?setPreset("Custom"):changeRange(e.target.value,range(e.target.value,today))}>{dates.map(d=><option key={d}>{d}</option>)}</select></label>
@@ -263,6 +264,10 @@ export default function Analytics({permissions,onNavigate}:Props){
  {Object.keys(query.filters).length>0&&<strong>{Object.entries(query.filters).map(([k,v])=>k+" · "+(choices[k]?.find(row=>String(row.id)===v)?.label||v)).join(" / ")}</strong>}
  <Cards row={overview} prior={prior?.tables.Overview?.[0]} keys={executive&&section==="Sales"?["net_sales","gross_profit","adjusted_profit","margin","completed","aov","orders","return_rate"]:main[section]}/>
  {["Sales","Finance","Returns"].includes(section)&&<div className="bi-line bi-note"><strong>Successful refunds · processing date</strong><b>{fmt("refunds",refunds)}</b></div>}
+ {(t.Trend || section==="Sales") && <div className="bi-panels bi-trend">
+ {t.Trend&&<Trend grain={query.grain} key={query.a+section+query.grain} rows={t.Trend} keys={section==="Sales"||section==="Finance"?["net_sales","adjusted_profit"]:section==="Inventory"?["inbound","outbound"]:section==="Purchasing"?["ordered","received"]:section==="Reviews"?["rating"]:["requests","returned"]}/>}
+ {section==="Sales"&&<Mix rows={t.Channels||[]} label="Net sales by channel" k="net_sales"/>}
+ </div>}
  {executive&&<article className="bi-box"><h3>Needs attention · live queues</h3><div className="bi-actions">
  {[
  ["Pending store acceptance","Online Orders & Fulfillment","orders.fulfillment.view"],
@@ -277,8 +282,6 @@ export default function Analytics({permissions,onNavigate}:Props){
  {overview&&<Coverage rows={t.Status||[]}/>}
  {!executive&&best&&<div className="bi-line"><span>Highest net sales · {query.grain} starting {best.label}</span><strong>{fmt("net_sales",best.net_sales)}</strong></div>}
  <div className="bi-panels">
- {t.Trend&&<Trend grain={query.grain} key={query.a+section+query.grain} rows={t.Trend} keys={section==="Sales"||section==="Finance"?["net_sales","adjusted_profit"]:section==="Inventory"?["inbound","outbound"]:section==="Purchasing"?["ordered","received"]:section==="Reviews"?["rating"]:["requests","returned"]}/>}
- {section==="Sales"&&<Mix rows={t.Channels||[]} label="Net sales by channel" k="net_sales"/>}
  {section==="Customers"&&overview&&<Mix label="Identified buyers" k="buyers" rows={[{label:"New",buyers:overview.new_buyers},{label:"Returning",buyers:overview.returning_buyers}]}/>}
  {section==="Finance"&&overview&&<article className="bi-box"><h3>Merchandise to adjusted profit</h3>{["gross","discounts","returns_value","net_sales","net_cogs","adjusted_profit"].map(k=><div className="bi-line" key={k}><span>{["discounts","returns_value","net_cogs"].includes(k)?"Less ":""}{title(k)}</span><b>{fmt(k,overview[k])}</b></div>)}</article>}
  {inventory?.Overview?.map(row=><Mix key="health" label="Stock health · all variant locations today" k="records" stack rows={["healthy","low_stock","out_of_stock"].map(k=>({label:title(k),records:row[k]}))}/>)}

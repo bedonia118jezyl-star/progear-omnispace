@@ -326,8 +326,8 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
                     </div>
                 ) : (
                     <div className="space-y-3">
-                        {lowStockItems.length>6&&<button className="ops-link" onClick={()=>setExpanded(!expanded)}>{expanded?"Show fewer":"Browse all alerts"}</button>}
-                        <div style={{maxHeight:360,overflow:"auto"}}>{lowStockItems.slice(0,expanded?undefined:6).map((item) => {
+                        {lowStockItems.length>3&&<button className="ops-link" onClick={()=>setExpanded(!expanded)}>{expanded?"Show fewer":"Browse all alerts"}</button>}
+                        <div className="stock-exceptions" style={expanded ? {maxHeight:360,overflow:"auto"} : undefined}>{lowStockItems.slice(0,expanded?undefined:3).map((item) => {
                             const available =
                                 item.quantity_on_hand - item.quantity_reserved;
 

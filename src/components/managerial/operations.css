@@ -146,3 +146,75 @@ body:has(.operations)>[role=note][aria-label="Academic demonstration data notice
 .operations main [role=alert]{overflow-wrap:anywhere}
 .operations main :is(button,select):disabled{cursor:not-allowed;opacity:.58}
 .operations main :is(button,summary,a):focus-visible{outline:3px solid #32875a;outline-offset:2px}
+
+/* Shared staff workspace rhythm. Keep storefront and modal layouts independent. */
+.operations .main-content { padding-block-start:18px; }
+.operations .main-content > .space-y-6:is(.p-5,.p-6) { padding:0; }
+.operations .main-content :is(.page-subtitle,.product-toolbar p,.settings-form small,.settings-value-card small) {
+  font-size:13px; color:var(--secondary);
+}
+.operations .main-content :is(section,article,aside) h2 { font-size:18px; letter-spacing:-.015em; }
+.operations .main-content :is(.bg-white.rounded-xl,.bg-white.rounded-2xl,.panel,.settings-value-card) {
+  box-shadow:none; border-color:var(--rule); border-radius:8px;
+}
+.operations .main-content :is(section,article).bg-white.p-5 { padding:14px; }
+.operations .main-content .grid.gap-4 > .bg-white:has(>p.text-2xl) { padding:12px 16px; }
+.operations .main-content .grid.gap-4 > .bg-white > p.text-2xl { margin-top:3px; font-size:21px; }
+.operations .main-content table td { font-size:13px; }
+.operations .main-content table th { font-size:12px; }
+.operations .main-content .stock-exceptions > * {
+  padding:9px 0; border:0; border-bottom:1px solid var(--rule); border-radius:0;
+}
+.operations .settings-form-grid label:has(> :required)::before { content:none; }
+.operations .settings-form-grid label { font-size:13px; }
+.operations .settings-value-card { padding:12px 16px; min-height:0; }
+.operations .settings-value-card strong { font-size:20px; }
+.operations .nav-groups { padding-block:6px; }
+.operations .nav-group { margin-bottom:8px; }
+.operations .sidebar-bottom { padding-block:6px; }
+@media (min-width:761px) and (max-height:800px) {
+  .operations .nav-group .nav-item { min-height:32px; padding-block:5px; }
+}
+
+/* Keep the record list close to its search and filters. */
+.operations .product-summary {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0;
+  border:1px solid var(--rule); border-radius:8px; background:white;
+}
+.operations .product-summary > div { padding:10px 14px; gap:3px; border:0; border-radius:0; background:none; box-shadow:none; }
+.operations .product-summary > div + div { border-left:1px solid var(--rule); }
+.operations .product-summary strong { font-size:20px; }
+.operations .main-content :is(.product-summary span,.filter-field label,.product-name-cell span,.product-status) {
+  color:#485e52; font-size:12px; line-height:1.35;
+}
+.operations .main-content .product-name-cell strong { font-size:13px; }
+.operations .product-toolbar,.operations .product-filters { padding:10px 14px; gap:10px; }
+.operations .product-filters .filter-field { gap:4px; }
+.operations .product-filters .filter-actions button { font-size:13px; white-space:nowrap; }
+.operations .product-name-cell > div:last-child { display:grid; grid-template-columns:1fr auto; gap:2px 8px; }
+.operations .product-name-cell .product-view-button {
+  grid-column:2; grid-row:1 / span 2; align-self:center; margin:0;
+  font-size:12px; color:#176044; border:0; padding:4px; background:transparent;
+}
+.operations .main-content .product-table td { padding:8px 10px; }
+@media (min-width:1250px) {
+  .operations .product-filters { grid-template-columns:repeat(5,minmax(0,1fr)) auto; }
+  .operations .product-filters .filter-actions { grid-column:auto; }
+}
+@media (max-width:600px) {
+  .operations .product-summary > div { padding:9px; justify-content:space-between; }
+  .operations .product-toolbar > div:first-child { display:none; }
+  .operations .product-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .operations .main-content .register .reg-filter > :is(input,select) { flex:1 0 100%; width:100%; }
+}
+@media (max-width:940px) {
+  .operations .register .reg-jump { position:static; margin:8px 0; text-align:center; }
+}
+.operations .purchase-search { margin-bottom:12px; }
+@media (min-width:1100px) {
+  .operations .purchase-search:has(+ .grid) { float:left; width:40%; margin-right:12px; }
+  .operations .purchase-search input { max-width:none; }
+  .operations .purchase-search + .grid { min-height:40px; }
+}
+.operations .main-content[aria-label="Payments & Refunds"] table :is(td,th):nth-child(4) { text-align:right; }
+.operations .main-content[aria-label="Returns & Cancellations"] h2 { font-size:17px; }
