@@ -182,7 +182,8 @@ export default function Analytics({permissions,onNavigate}:Props){
  const can=(key:string)=>permissions.includes("*")||permissions.includes(key);
  const allowed=(Object.keys(sections) as Section[]).filter(s=>s==="Reviews"?can("reviews.moderate"):can("reports."+gates[s]+".view"));
  const today=new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Manila"});
- const initial="Last 30 days";
+ // Use the complete synthetic month during the December staging demonstration.
+ const initial=today.startsWith("2026-12-") ? "Last month" : "Last 30 days";
  const [preset,setPreset]=useState(initial),[draft,setDraft]=useState(()=>range(initial,today));
  const [query,setQuery]=useState<Query>({section:allowed[0],a:draft[0],b:draft[1],grain:"day",filters:{},comparison:"Previous period"});
  const [response,setResponse]=useState<{q:Query;report?:Report;prior?:Report;stock?:Report;products?:Report;error?:string;partial?:boolean}>();
