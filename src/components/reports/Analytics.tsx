@@ -46,7 +46,7 @@ const notes:Record<Section,string>={
  Purchasing:"Orders by purchase date, including drafts unless filtered. Receipt cost uses actual received quantities and receipt prices through today. Lead days run to first receipt. Promised delivery dates are unavailable.",
  Returns:"Requests by return date. Returned units count completed returns only. Restored units require recorded FIFO restoration. Refunds count successful return refunds by processing date. See Sales for the cohort return rate.",
  Customers:"Identified buyers only. New buyers have no earlier recognized purchase across any channel. Repeat rate is the share with multiple orders in the period. Frequency is orders per buyer. Channel buyers can overlap.",
- Reviews:"Submission dates, current moderation status. Only approved ratings enter averages and star counts. No rating is inferred from missing reviews."
+ Reviews:"Submission dates, current moderation status. Only approved ratings enter averages and star counts. No rating is inferred from missing reviews. Staging ratings include labeled synthetic historical feedback linked to recorded purchases, not genuine endorsements."
 };
 const money=new Set("gross discounts before_returns returns_value net_sales aov tax delivery collections order_refunds cogs gross_profit restored net_cogs adjusted_profit refunds valuation order_value receipt_cost".split(" "));
 const pct=new Set(["margin","repeat_rate","return_rate","share"]);

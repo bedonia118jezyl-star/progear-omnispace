@@ -4,9 +4,9 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { customerSupabase } from "../../lib/customer-supabase";
 import css from "./reviews.module.css";
 
-type Rating = { n: number; mean: number };
+type Rating = { n: number; mean: number; synthetic_n?: number };
 type Entry = { id: number; rating: number; review_text: string | null; created_at: string };
-type Published = Entry & { verified: boolean; management_reply?: string | null };
+type Published = Entry & { verified: boolean; management_reply?: string | null; synthetic_batch?: string | null; management_reply_synthetic?: boolean };
 type Purchase = { product_id: number; name: string; eligible: boolean; review: (Entry & { status: string }) | null };
 type State = {
   ratings?: Record<number, Rating>;
@@ -54,7 +54,7 @@ export function ReviewProvider({ token, children }: { token: string | null; chil
 }
 
 function RatingLabel({ score }: {score?: Rating}) {
-  return score?.n ? <span className={css.summary}><span aria-hidden="true">★</span> {Number(score.mean).toFixed(2)} / 5 · {score.n} {score.n===1?"review":"reviews"}</span> : <span className={css.muted}>No reviews yet</span>;
+  return score?.n ? <span className={css.summary}><span aria-hidden="true">★</span> {Number(score.mean).toFixed(2)} / 5 · {score.n} {score.n===1?"review":"reviews"}{Boolean(score.synthetic_n) && <span> · {score.synthetic_n} synthetic</span>}</span> : <span className={css.muted}>No reviews yet</span>;
 }
 export function ProductRating({ id }: {id:number}) {
   const {ratings,failed} = useReviews();
@@ -153,7 +153,8 @@ export function ProductReviews({id,signIn}:{id:number;signIn:()=>void}) {
   return <section className={css.panel} aria-label="Customer reviews">
     <h3>Customer reviews</h3>
     {rows===undefined?<p role="status">Loading reviews…</p>:rows===null?<p role="alert">Reviews unavailable. <button type="button" onClick={reload}>Try again</button></p>:<>
-      <RatingLabel score={{n:rows.length,mean:rows.length?rows.reduce((a,r)=>a+r.rating,0)/rows.length:0}}/>
+      <RatingLabel score={{n:rows.length,mean:rows.length?rows.reduce((a,r)=>a+r.rating,0)/rows.length:0,synthetic_n:rows.filter(r=>r.synthetic_batch).length}}/>
+      {rows.some(r=>r.synthetic_batch) && <p className={css.muted}>Includes synthetic historical feedback linked to recorded demo purchases, not genuine customer endorsements.</p>}
       {[5,4,3,2,1].map(n=>{const count=rows.filter(r=>r.rating===n).length;return <div key={n} className={css.bar}><span>{n} ★</span><progress aria-label={n+" star reviews"} value={count} max={rows.length||1}/><span>{count}</span></div>})}
       {rows.length>0 && <div className={css.controls}>
         <label>Sort by<select value={sort} onChange={e=>{setSort(e.target.value);setLimit(6);}}><option value="new">Newest</option><option value="high">Highest rating</option><option value="low">Lowest rating</option></select></label>
@@ -161,11 +162,11 @@ export function ProductReviews({id,signIn}:{id:number;signIn:()=>void}) {
       </div>}
       {rows.length>0&&!visible.length&&<p>No reviews match this rating.</p>}
       {visible.slice(0,limit).map(r=><article className={css.row} key={r.id}>
-        <strong>ProGear customer</strong> {r.verified&&<span className={css.badge}>✓ Verified purchase</span>}
+        <strong>{r.synthetic_batch?"Synthetic historical feedback":"ProGear customer"}</strong> {r.verified&&<span className={css.badge}>{r.synthetic_batch?"✓ Historical purchase verified":"✓ Verified purchase"}</span>}
         <div className={css.meta}><span aria-label={r.rating+" out of 5 stars"}>{"★".repeat(r.rating)}{"☆".repeat(5-r.rating)}</span> · {date(r.created_at)}</div>
         <p>{r.review_text}</p>
         {r.management_reply && <aside style={{borderLeft:"3px solid #65923e",background:"#f2f7ed",padding:"12px",marginTop:12}}>
-          <strong>ProGear management</strong><p>{r.management_reply}</p>
+          <strong>{r.management_reply_synthetic?"Synthetic management reply":"ProGear management"}</strong><p>{r.management_reply}</p>
         </aside>}</article>)}
       {visible.length>limit&&<button type="button" onClick={()=>setLimit(n=>n+6)}>Show more reviews</button>}
     </>}

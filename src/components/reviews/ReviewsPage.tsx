@@ -6,8 +6,8 @@ import s from "./feedback.module.css";
 
 type Status="Approved"|"Rejected"|"Pending";
 type Action=Status|"Reply";
-type EventRow={action:Action;moderator:string;staff:number;at:string;reason:string|null;reply:string|null};
-type Row={id:number;product_id:number;name:string;slug:string;image_url:string|null;department:string|null;customer:string;rating:number;review_text:string|null;status:Status;created_at:string;updated_at:string;verified:boolean;order_number:string|null;order_date:string|null;sale_status:string|null;line_id:number;sku:string;history:EventRow[]};
+type EventRow={action:Action;moderator:string;staff:number;at:string;reason:string|null;reply:string|null;synthetic_batch?:string|null};
+type Row={id:number;product_id:number;name:string;slug:string;image_url:string|null;department:string|null;customer:string;rating:number;review_text:string|null;status:Status;created_at:string;updated_at:string;verified:boolean;order_number:string|null;order_date:string|null;sale_status:string|null;line_id:number;sku:string;history:EventRow[];synthetic_batch?:string|null};
 const queues=["All","Pending","Approved","Rejected"] as const;
 const reasons=["Spam or advertising","Threats or abusive content","Personal information","Unrelated content","Fraudulent content"];
 const dateKey=(stamp:string)=>new Date(stamp).toLocaleDateString("sv-SE",{timeZone:"Asia/Manila"});
@@ -39,7 +39,7 @@ function Stats({rows}:{rows:Row[]}){
 }
 function exportRows(rows:Row[]){
  const quote=(x:unknown)=>'"'+String(x??"").replace(/^[\s\u0000-\u001f]*[=+@-]/,"'$&").replaceAll('"','""')+'"';
- const csv=[["Review","Submitted (Manila)","Product","Department","Display name","Rating","Review text","Verified purchase","Status","Last decision"],...rows.map(r=>[r.id,date(r.created_at),r.name,r.department,r.customer,r.rating,r.review_text,r.verified?"Yes":"No",r.status,r.history[0]?.action])].map(row=>row.map(quote).join(",")).join("\r\n");
+ const csv=[["Review","Submitted (Manila)","Product","Department","Display name","Rating","Review text","Verified purchase","Status","Last decision","Provenance batch"],...rows.map(r=>[r.id,date(r.created_at),r.name,r.department,r.customer,r.rating,r.review_text,r.verified?"Yes":"No",r.status,r.history[0]?.action,r.synthetic_batch||"Customer submitted"])].map(row=>row.map(quote).join(",")).join("\r\n");
  const a=document.createElement("a");a.download="ProGear-reviews-"+dateKey(new Date().toISOString())+".csv";
  a.href=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
@@ -62,7 +62,7 @@ function Decision({r,refresh,canModerate,canTrace}:{r:Row;refresh:(msg:string)=>
  <section><h3>Purchase evidence</h3><p>{r.verified?"Verified completed purchase":"Purchase could not be verified"}</p>
  {canTrace&&r.order_number&&<p>Order {r.order_number} · Line {r.line_id} · {r.sku}<br/>{r.sale_status} · {r.order_date&&date(r.order_date)}</p>}
  <h3>Moderation history</h3>{!r.history.length&&<p>No staff decisions yet.</p>}
- {r.history.map((event,i)=><div className={s.event} key={i}><b>{event.action==="Pending"?"Returned to pending":event.action}</b> · {event.moderator} (#{event.staff})<br/><small>{date(event.at)}</small>{(event.reason||event.reply)&&<p>{event.reason||event.reply}</p>}</div>)}</section>
+ {r.history.map((event,i)=><div className={s.event} key={i}><b>{event.action==="Pending"?"Returned to pending":event.action}</b> · {event.moderator} (#{event.staff}){event.synthetic_batch&&" · Synthetic initialization"}<br/><small>{date(event.at)}</small>{(event.reason||event.reply)&&<p>{event.reason||event.reply}</p>}</div>)}</section>
  {canModerate&&<section><h3>Moderate feedback</h3>
  <p>Keep critical feedback visible. A low score or negative opinion is never a reason to reject a review.</p>
  <form onSubmit={e=>{e.preventDefault();void submit()}}>
@@ -121,13 +121,14 @@ export default function ReviewsPage({permissions=[]}:{permissions?:string[]}){
  <button onClick={()=>{setFilter(blank);setPage(1);setOpen(null)}}>Clear filters</button></div>
  {invalid?<p role="alert">Choose an end date on or after the start date.</p>:<>
  <small>Metrics across all queues · filtered by search, department, stars and Manila submission dates</small>
+ {rows.some(r=>r.synthetic_batch)&&<p className={s.insights}>{filtered.filter(r=>r.synthetic_batch).length} synthetic historical reviews in this filtered set. These are examples linked to recorded purchases, not genuine customer endorsements.</p>}
  <Stats rows={filtered}/>
  <div className={s.head}><div className={s.tools}>{queues.map(q=><button key={q} aria-pressed={filter.status===q} onClick={()=>change("status",q)}>{q} {q==="All"?filtered.length:filtered.filter(r=>r.status===q).length}</button>)}</div>
  <select aria-label="Sort reviews" value={filter.sort} onChange={e=>change("sort",e.target.value)}>{["Newest","Oldest","Highest rating","Lowest rating"].map(x=><option key={x}>{x}</option>)}</select></div>
  {!visible.length&&<div className={s.empty}><h3>{rows.length?"No matching reviews":"No reviews yet"}</h3><p>{rows.length?"Change the filters or queue.":"Reviews will appear here after customers submit feedback on completed purchases."}</p></div>}
  {visible.slice((current-1)*10,current*10).map(r=><article className={s.card} key={r.id}>
  <div className={s.line}><ProductArtwork product={{...r,id:r.product_id}} className={s.thumb}/>
- <div><h3>{r.name}</h3><small>{r.department} · {r.customer} · {date(r.created_at)}</small>
+ <div><h3>{r.name}</h3><small>{r.department} · {r.customer} · {date(r.created_at)}{r.synthetic_batch&&" · Synthetic historical feedback"}</small>
  <div className={s.score}><span aria-label={r.rating+" out of 5"}>{"★".repeat(r.rating)}{"☆".repeat(5-r.rating)}</span> <b data-status={r.status}>{r.status}</b></div>
  <p>{r.review_text||"Rating only"}</p></div>
  <button aria-expanded={open===r.id} onClick={()=>setOpen(open===r.id?null:r.id)}>{open===r.id?"Close details":"Review details"}</button></div>
