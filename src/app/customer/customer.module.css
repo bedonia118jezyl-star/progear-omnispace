@@ -413,3 +413,11 @@
  .store .trackingActions .cancelLink{margin-left:0}
  .store .trackingPage>.progressSteps{display:grid;gap:8px}
 }
+
+.vouchers{margin:16px 0;color:var(--forest);border-block:1px solid var(--line);font-size:14px}
+.vouchers summary{cursor:pointer;font-weight:700;padding:14px 0}
+.vouchers>div{display:flex;gap:12px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:12px 0}
+.vouchers p,.vouchers small{display:block;line-height:1.5;color:#4b5f54;font-size:13px;margin-bottom:4px}
+.store .vouchers button{width:auto;min-height:40px;padding:8px 12px}
+.vouchers button:disabled{opacity:.7}
+@media(max-width:480px){.vouchers>div{flex-direction:column;align-items:stretch}}

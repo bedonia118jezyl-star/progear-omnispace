@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { paymentStage, prepaid } from "../../lib/checkout-payment";
 import ProductArtwork from "../../components/ProductArtwork";
 import { OrderReview } from "./Reviews";
 import styles from "./customer.module.css";
@@ -21,7 +22,7 @@ function States({order,payment,fulfillment}:{order:Order;payment?:string;fulfill
  return <div className={styles.badgeGroup}>
    <span>Order <Status value={order.status}/></span>
    <span>Payment <Status value={payment||order.payment_status}/></span>
-   {fulfillment&&<span>Fulfillment <Status value={fulfillment}/></span>}
+   {fulfillment&&<span>Fulfillment <Status value={prepaid(order.payment_method)&&order.payment_status==="Unpaid"&&order.status==="Pending"?"On hold for payment":fulfillment}/></span>}
  </div>
 }
 export function OrderHistory({request,open}:{request:Request;open:(id:number)=>void}){
@@ -38,11 +39,11 @@ export function OrderHistory({request,open}:{request:Request;open:(id:number)=>v
   <div className={styles.pagination}><button className={styles.secondaryButton} disabled={page===0||loading} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page+1}</span><button className={styles.secondaryButton} disabled={!more||loading} onClick={()=>setPage(p=>p+1)}>Next</button></div>
  </div>
 }
-export function OrderDetails({view,detail,confirmation,request,refresh,back,shop,buyAgain,reviews}:{view:()=>void;detail:OrderDetail;confirmation:boolean;request:Request;refresh:()=>Promise<void>;back:()=>void;shop:()=>void;buyAgain:()=>void;reviews:()=>void}) {
+export function OrderDetails({resume,view,detail,confirmation,request,refresh,back,shop,buyAgain,reviews}:{resume:()=>void;view:()=>void;detail:OrderDetail;confirmation:boolean;request:Request;refresh:()=>Promise<void>;back:()=>void;shop:()=>void;buyAgain:()=>void;reviews:()=>void}) {
  const {order,items,payment,fulfillment,fulfillment_history,location}=detail;
  const [reason,setReason]=useState("");const [cancelOpen,setCancelOpen]=useState(false);const [message,setMessage]=useState("");const [busy,setBusy]=useState(false);const lock=useRef(false);
  const paid=order.payment_status==="Paid" || payment?.status==="Successful";
- const online=payment&&!["Cash","COD"].includes(payment.payment_method);
+ const online=prepaid(order.payment_method)&&Number(order.total_amount)>0;
  const [now,setNow]=useState(()=>Date.now());
  const deadline=payment?.expires_at?Date.parse(payment.expires_at):NaN;
  useEffect(()=>{
@@ -51,7 +52,12 @@ export function OrderDetails({view,detail,confirmation,request,refresh,back,shop
    return ()=>clearTimeout(timer);
  },[deadline,now]);
  const expired=deadline<=now;
- const sim=!!payment&&!!online&&payment.status==="Pending"&&!expired&&order.status!=="Cancelled";
+ const stage=paymentStage(order,payment?.status,expired);
+ const sim=online&&stage==="Awaiting payment"&&payment?.payment_method===order.payment_method&&Number(payment.amount)===Number(order.total_amount)&&Number.isFinite(deadline);
+ useEffect(()=>{
+   if(confirmation&&stage==="Confirmed"&&window.location.hash==="#payment-"+order.id)
+     window.history.replaceState(null,"","#confirmation-"+order.id);
+ },[confirmation,stage,order.id]);
  const canCancel=detail.can_cancel===true;
  const refunded=(detail.refunds||[]).filter(r=>r.status==="Successful").reduce((n,r)=>n+Math.round(Number(r.amount)*100),0)/100;
  async function action(path:string,body?:object){if(lock.current)return;lock.current=true;setBusy(true);setMessage("");try{await request(path,{method:"POST",...(body?{body:JSON.stringify(body)}:{})});setMessage("Your order has been updated.");setCancelOpen(false);await refresh()}catch(e){setMessage(e instanceof Error?e.message:"Unable to update the order. Refresh to check its latest status.")}finally{lock.current=false;setBusy(false)}}
@@ -62,12 +68,27 @@ export function OrderDetails({view,detail,confirmation,request,refresh,back,shop
  const guidance=order.status==="Cancelled"?"This order was cancelled.":order.status==="Completed"?"This order is complete.":
    payment?.status==="Pending"&&expired?"Payment deadline passed. Refresh status before taking any further action.":
    payment?.status==="Failed"||payment?.status==="Expired"?"Payment is closed. Check order status before buying again.":
-   sim?"Open payment details to complete the simulation.":
+   sim?"Payment is required before fulfillment.":
    !paid&&order.payment_method==="COD"?"Pay on delivery.":!paid&&order.payment_method==="Cash"?"Pay at collection when ready.":
    fulfillment?.status==="Ready for Pickup"?"Check the collection location before pickup.":"Follow fulfillment updates in order details.";
+ if(confirmation&&online&&stage!=="Confirmed")return <section className={styles.confirmation}>
+   <span className={styles.kicker}>SIMULATED PAYMENT · {order.order_number||"#"+order.id}</span>
+   <h2>{stage==="Failed"?"Payment failed":stage==="Expired"?"Payment expired":stage==="Cancelled"?"Order cancelled":stage}</h2>
+   <p><strong>{order.payment_method} · {money(order.total_amount)}</strong></p>
+   <States order={order} payment={payment?.status} fulfillment={fulfillment?.status}/>
+   {payment?.expires_at&&<p>Payment deadline · {date(payment.expires_at)} (Manila)</p>}
+   <p>Simulation only. No funds will move. Never enter real card or bank details.</p>
+   <p>{guidance}</p>
+   {sim&&payment&&<div className={styles.trackingActions}><button className={styles.primaryButton} disabled={busy} onClick={()=>void action("/payments/"+payment.id+"/simulate-success")}>Simulate successful payment</button><button className={styles.secondaryButton} disabled={busy} onClick={()=>void action("/payments/"+payment.id+"/simulate-failure")}>Simulate failed payment</button></div>}
+   {message&&<p role="status">{message}</p>}
+   <div className={styles.trackingActions}>
+     <button className={styles.secondaryButton} disabled={busy} onClick={()=>void refresh()}>Refresh status</button>
+     <button className={styles.secondaryButton} disabled={busy} onClick={view}>View order</button>
+   </div>
+ </section>;
  if(confirmation)return <section className={styles.confirmation}>
    <span className={styles.kicker}>ORDER REFERENCE · {order.order_number||order.id}</span>
-   <h2>{order.status==="Cancelled"?"Order cancelled":"Order received"}</h2>
+   <h2>{online?"Payment successful · Order confirmed":order.status==="Cancelled"?"Order cancelled":"Order received"}</h2>
    <States order={order} payment={payment?.status} fulfillment={fulfillment?.status}/>
    <p><strong>{order.fulfillment_method}</strong> · {order.payment_method}</p><p>{guidance}</p>
    {items.map(i=><div className={styles.reviewLine} key={i.id}><div className={styles.orderThumb}><ProductArtwork product={i.product}/></div><div>{i.product?.name||"Purchased item"}<small>{label(i)} × {i.quantity}</small></div><b>{money(i.subtotal)}</b></div>)}
@@ -86,7 +107,7 @@ export function OrderDetails({view,detail,confirmation,request,refresh,back,shop
   <div className={styles.trackingGrid}>
    <section className={styles.trackingCard} data-print-receipt="true"><h3>{paid?"Order receipt":"Order summary"}</h3><p className={styles.receiptRef}>{order.order_number} · {date(order.created_at||order.order_date)}<br/>{order.payment_method} · {payment?.status||order.payment_status}</p>{items.map(i=><div key={i.id} className={styles.trackingItem}><div className={styles.orderThumb}><ProductArtwork product={i.product}/></div><div><b>{i.product?.name||"Purchased item"}</b><p>{label(i)}</p><small>{i.quantity} × {money(i.unit_price)}{Number(i.discount_amount)>0?" · Discount "+money(i.discount_amount):""}</small>{order.status==="Completed"&&i.product&&<OrderReview id={i.product.id} open={reviews}/>}</div><b>{money(Number(i.subtotal)-Number(i.discount_amount||0))}</b></div>)}<Totals value={order}/>{refunded>0&&<p>Successful refunds: <b>{money(refunded)}</b> (reported separately from the original payable amount).</p>}<p className={styles.mutedText}>Order record from ProGear. Online payments are simulated; this is not an external payment receipt or official tax invoice.</p></section>
    <div className={styles.trackingSide}><section className={styles.trackingCard}><div className={styles.cardHeading}><h3>Payment</h3><Status value={payment?.status||order.payment_status}/></div><p>{order.payment_method} · {money(payment?.amount??order.total_amount)}</p>{payment?.reference_number&&<p>Reference: <b>{payment.reference_number}</b></p>}{payment?.paid_at&&<p>Recorded paid: {date(payment.paid_at)}</p>}{payment?.expires_at&&payment.status==="Pending"&&<p>Payment deadline: {date(payment.expires_at)}{expired?" · Deadline passed; refresh status.":""}</p>}
-   {sim&&payment?<><p>Complete the payment simulation below. No external transaction or real payment information is required.</p><div className={styles.trackingActions}><button className={styles.primaryButton} disabled={busy} onClick={()=>void action("/payments/"+payment.id+"/simulate-success")}>Simulate successful payment</button><button className={styles.secondaryButton} disabled={busy} onClick={()=>void action("/payments/"+payment.id+"/simulate-failure")}>Simulate failed payment</button></div></>:payment?.status==="Failed"||payment?.status==="Expired"?<p>This payment cannot be retried on this order. Use Buy again to check current availability and place a new order.</p>:!paid&&order.payment_method==="COD"?<p>Payment is recorded by staff upon delivery.</p>:!paid&&order.payment_method==="Cash"?<p>Pay at collection when the store confirms your pickup.</p>:paid?<p>Payment is recorded as paid.</p>:null}</section>
+   {sim&&payment?<button className={styles.primaryButton} disabled={busy} onClick={resume}>Resume payment</button>:payment?.status==="Failed"||payment?.status==="Expired"?<p>This payment cannot be retried on this order. Use Buy again to check current availability and place a new order.</p>:!paid&&order.payment_method==="COD"?<p>Payment is recorded by staff upon delivery.</p>:!paid&&order.payment_method==="Cash"?<p>Pay at collection when the store confirms your pickup.</p>:paid?<p>Payment is recorded as paid.</p>:null}</section>
    <section className={styles.trackingCard}><div className={styles.cardHeading}><h3>{order.fulfillment_method}</h3><Status value={fulfillment?.status||order.status}/></div>{order.shipping_address&&<p><b>Delivery address</b><br/>{order.shipping_address}</p>}{order.fulfillment_method==="Click & Collect"&&<p><b>Collection location</b><br/>{location?.code==="MAIN-STORE"?[location.name,location.address].filter(Boolean).join(" · "):"Wait for the store to confirm collection readiness and location."}</p>}{fulfillment?.tracking_number&&<p>Tracking reference: <b>{fulfillment.tracking_number}</b></p>}
    <h4>Fulfillment history</h4>{fulfillment_history.length?<ol className={styles.actualTimeline}>{fulfillment_history.map((event,index)=><li key={event.created_at+index}><b>{event.event_type}</b><span>{event.new_status}</span><time dateTime={event.created_at}>{date(event.created_at)}</time></li>)}</ol>:<p>No fulfillment updates recorded yet.</p>}</section>
    {(detail.cancellations?.length||detail.returns?.length||detail.refunds?.length)?<section className={styles.trackingCard}><h3>Returns, cancellations &amp; refunds</h3>{detail.cancellations?.map(r=><div className={styles.afterSaleRow} key={"c"+r.id}><b>Cancellation request · {r.reason}</b><Status value={r.status}/><small>{date(r.requested_at)}</small></div>)}{detail.returns?.map(r=><div className={styles.afterSaleRow} key={"r"+r.id}><b>{r.return_number} · {r.return_reason}</b><Status value={r.status}/><small>{date(r.return_date)}</small></div>)}{detail.refunds?.map(r=><div className={styles.afterSaleRow} key={"f"+r.id}><b>Refund · {money(r.amount)} · {r.refund_method}</b><Status value={r.status}/><small>{date(r.processed_at)}{r.reference_number?" · "+r.reference_number:""}</small></div>)}</section>:null}

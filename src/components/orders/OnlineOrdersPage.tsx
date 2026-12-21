@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { fulfillmentAllowed } from "../../lib/checkout-payment";
 import { supabase } from "../../lib/supabase";
 import ManagerDialog from "../ui/ManagerDialog";
 
@@ -291,7 +292,7 @@ export default function OnlineOrdersPage({
   ) {
     event.preventDefault();
 
-    if (!selectedOrder?.fulfillment || !selectedAction) {
+    if (!selectedOrder?.fulfillment || !selectedAction || !fulfillmentAllowed(selectedOrder)) {
       setError("No fulfillment record is selected.");
       return;
     }
@@ -466,7 +467,7 @@ export default function OnlineOrdersPage({
           <div className="space-y-4">
             {filteredOrders.map((order) => {
               const fulfillment = order.fulfillment;
-              const availableActions = fulfillmentActionsForStatus(fulfillment?.status);
+              const availableActions = fulfillmentAllowed(order) ? fulfillmentActionsForStatus(fulfillment?.status) : [];
 
               return (
                 <article
@@ -564,6 +565,7 @@ export default function OnlineOrdersPage({
                       Fulfillment ID: {fulfillment?.id ?? "Unavailable"}
                     </p>
 
+                    {fulfillment && !fulfillmentAllowed(order) && order.status==="Pending" && <span>Payment required before fulfillment</span>}
                     {canUpdate && fulfillment && availableActions.length > 0 && (
                       <div className="flex flex-wrap gap-2">
                         {availableActions.map(([action, label]) => (
