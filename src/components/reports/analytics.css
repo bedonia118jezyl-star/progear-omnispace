@@ -52,3 +52,22 @@
 .bi .bi-panels>article:last-child:nth-child(odd){grid-column:1/-1}
 @media(min-width:851px){.bi-cards:has(article:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}.bi-cards:has(article:nth-child(8):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media print{.bi .bi-scroll{max-height:none}.bi *{print-color-adjust:exact}.bi nav{display:none}}
+
+@media screen {
+  .operations .bi { gap:12px; }
+  .operations .bi nav { gap:4px; flex-wrap:wrap; border-bottom:1px solid var(--rule); padding:0; }
+  .operations .bi nav button { border:0; background:none; color:var(--secondary); padding:7px 10px; }
+  .operations .bi nav button[aria-pressed=true] { box-shadow:inset 0 -3px #216045; color:#174631; }
+  .operations .bi .bi-tools { padding:10px 12px; gap:10px; }
+  .operations .bi .bi-cards article { padding:10px 13px; gap:2px; border-radius:8px; }
+  .operations .bi .bi-note { padding:8px 12px; }
+  .operations .bi .bi-panels:empty { display:none; }
+  .operations .bi .bi-scale { font-size:12px; }
+}
+@media screen and (min-width:1200px) {
+  .operations .bi .bi-trend:has(> :nth-child(2)) { grid-template-columns:minmax(0,1.8fr) minmax(310px,1fr); }
+  .operations .bi-trend .bi-mix { justify-content:center; }
+}
+@media screen and (min-width:851px) and (max-width:1099px) {
+  .operations .bi .bi-cards:has(article:nth-child(8):last-child) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

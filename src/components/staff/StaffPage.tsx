@@ -593,15 +593,7 @@ export default function StaffPage({ permissions }: Props) {
                           >
                             Edit
                           </button>
-                          {person.is_active ? (
-                            <button
-                              type="button"
-                              disabled={isLastEligibleAdmin(person)}
-                              title={isLastEligibleAdmin(person) ? "The last eligible ProGear Admin cannot have employment ended." : undefined}
-                              onClick={() => toggleStatus(person)}
-                              className="rounded-md border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                            >End employment</button>
-                          ) : (
+                          {!person.is_active && (
                             <span className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600" title="Employment has ended. Historical records are retained and account access cannot be restored from this row.">Former employee · access unavailable</span>
                           )}
                           {person.is_active && <details className="relative text-left">
@@ -616,6 +608,13 @@ export default function StaffPage({ permissions }: Props) {
                                 </button>
                                 <button type="button" disabled={person.provisioning_status !== "active"} title={person.provisioning_status !== "active" ? "Complete staff onboarding before sending a recovery link." : undefined} onClick={() => requestRecovery(person)} className="rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Request password recovery</button>
                               </>}
+                              <button
+                                type="button"
+                                disabled={isLastEligibleAdmin(person)}
+                                title={isLastEligibleAdmin(person) ? "The last eligible ProGear Admin cannot have employment ended." : undefined}
+                                onClick={() => toggleStatus(person)}
+                                className="rounded-md border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                              >End employment</button>
                             </div>
                           </details>}
                           {isLastEligibleAdmin(person) && <p className="mt-2 max-w-52 text-left text-[11px] leading-4 text-amber-800">This is the last active ProGear Admin. Keep their employment and access active.</p>}

@@ -1,4 +1,4 @@
-.root{display:grid;gap:16px;color:#173d32;font-size:14px;line-height:1.5;min-width:0;grid-template-columns:minmax(0,1fr)}
+.root{display:grid;gap:10px;color:#173d32;font-size:14px;line-height:1.5;min-width:0;grid-template-columns:minmax(0,1fr)}
 .root h1{font-size:clamp(23px,3vw,32px);font-weight:750;letter-spacing:-.04em}
 .root h3,.root summary{font-size:16px;font-weight:700}.root summary{cursor:pointer}
 .root small,.root p{color:#55675e;overflow-wrap:anywhere}.root small{font-size:12px}
@@ -14,9 +14,9 @@
 .filters,.metrics,.charts,.detail{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .filters{grid-template-columns:1.6fr 1.2fr .75fr 1fr 1fr auto;align-items:end}
 .metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
-.metrics>div,.card,.insights,.empty,.filters{border:1px solid #dfe6df;border-radius:16px;background:white;padding:18px;min-width:0}
+.metrics>div,.card,.insights,.empty,.filters{border:1px solid #dfe6df;border-radius:8px;background:white;padding:12px;min-width:0}
 .metrics span{font-size:13px;color:#5a6c61}.metrics strong{display:block;font-size:24px;letter-spacing:-.03em}
-.metrics>div:first-child{background:#183f32;color:#deef8b}.metrics>div:first-child span{color:white}
+.metrics>div:nth-child(2){background:#183f32;color:#deef8b}.metrics>div:nth-child(2) span{color:white}
 .detail,.charts{margin-top:16px;border-top:1px solid #e1e9e2;padding-top:16px}
 .charts section,.detail section{padding:14px;border-radius:12px;background:#f5f8f4;min-width:0;overflow-wrap:anywhere}
 .split,.event{padding:7px 0;border-bottom:1px solid #dee6dc}

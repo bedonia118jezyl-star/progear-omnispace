@@ -261,6 +261,7 @@ export default function POSPage({lookup}:{lookup:boolean}) {
             <select value={dept} aria-label="Department" onChange={e=>setDept(e.target.value)}><option value="">All departments</option>{Array.from(new Set(products.map(p=>p.department_name).filter(Boolean))).sort().map(d=><option key={d}>{d}</option>)}</select>
           </div>
           <div role="status">{visibleProducts.length} products · {notice||"Available at this store"}</div>
+          <a className="reg-jump" href="#sale" onClick={e=>{e.preventDefault();document.getElementById("sale")?.scrollIntoView()}}>Current sale · {money(subtotal)}</a>
           <div className="reg-grid">{visibleProducts.map(p=>{
             const variants=p.product_variants.filter(v=>v.is_active!==false);
             const ready=variants.filter(v=>remaining(v)>0);
@@ -273,7 +274,6 @@ export default function POSPage({lookup}:{lookup:boolean}) {
           })}</div>
           {!visibleProducts.length&&<p>No available items. Check your filters or store.</p>}
         </section>
-        <a className="reg-jump" href="#sale" onClick={e=>{e.preventDefault();document.getElementById("sale")?.scrollIntoView()}}>Current sale · {money(subtotal)}</a>
         <aside id="sale">
           <header><h2>Current sale</h2><button disabled={!cart.length} onClick={()=>confirm("Clear this sale?")&&clearSale()}>Clear</button></header>
           <div className="reg-lines">{!cart.length&&<p>Select a product to begin.</p>}{cart.map(({variant:v,quantity:n,productName:name})=><article key={v.id}>

@@ -271,12 +271,12 @@ export default function SettingsPage({ canUpdate = false }: { canUpdate?: boolea
                   <small>Currency is fixed to PHP by the database.</small>
                 </label>
                 <label>
-                  Online delivery fee (₱)
+                  <span>Online delivery fee (₱) *</span>
                   <input type="number" min="0" step="0.01" required value={draft.deliveryFee} onChange={(event) => { setDraft((current) => ({ ...current, deliveryFee: event.target.value })); setError(""); setSuccess(""); }} />
                   <small>Enter ₱0.00 if ProGear does not charge a delivery fee.</small>
                 </label>
                 <label>
-                  Tax rate (%)
+                  <span>Tax rate (%) *</span>
                   <input type="number" min="0" max="100" step="0.01" required value={draft.taxRatePercent} onChange={(event) => { setDraft((current) => ({ ...current, taxRatePercent: event.target.value })); setError(""); setSuccess(""); }} />
                   <small>Enter a percentage; the API stores it as a decimal rate.</small>
                 </label>

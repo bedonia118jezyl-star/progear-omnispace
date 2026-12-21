@@ -842,8 +842,8 @@ export default function SuppliersPurchasingPage({
             </div>
 
             <section className="rounded-xl border bg-white p-5">
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                    <div>
+                <div className="purchase-search">
+                    <div className="sr-only">
                         <h2 className="text-lg font-semibold">
                             {tab === "purchases" ? "Purchase Orders" : "Supplier Directory"}
                         </h2>
@@ -855,6 +855,7 @@ export default function SuppliersPurchasingPage({
                     </div>
 
                     <input
+                        aria-label={tab === "purchases" ? "Search purchase or supplier" : "Search supplier"}
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                         placeholder={
