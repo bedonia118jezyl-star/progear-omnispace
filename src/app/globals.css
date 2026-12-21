@@ -831,3 +831,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .main-content :is(.products-heading, .settings-page-heading, .reports-heading, .reports-filter-heading) { align-items: flex-start; flex-wrap: wrap; }
   .main-content :is([class*="table-wrapper"], [class*="table-wrap"], [class*="table-container"]) { margin-inline: -2px; }
 }
+
+/* Only replace the header warning when the hosted storefront footer is present. */
+.customer-demo-notice { display: none; }
+@supports selector(body:has(.customer-demo-notice)) {
+  body:has(.customer-demo-notice) > [data-hosted-notice="true"] { display: none; }
+  [data-hosted-notice="true"] ~ main footer:has(.customer-demo-notice) { flex-wrap: wrap; }
+  [data-hosted-notice="true"] ~ main .customer-demo-notice {
+    display: block;
+    flex: 1 0 100%;
+    color: #53645b;
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: center;
+  }
+}

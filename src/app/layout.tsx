@@ -15,6 +15,7 @@ export default function RootLayout({
     <html lang="en">
       <body>
         <div
+          data-hosted-notice={process.env.VERCEL === "1" ? "true" : undefined}
           role="note"
           aria-label="Academic demonstration data notice"
           style={{
