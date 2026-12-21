@@ -362,3 +362,7 @@
  .trackingCard[data-print-receipt]{position:absolute!important;inset:0 auto auto 0!important;width:100%!important;box-shadow:none!important;border:0!important;background:white!important;box-sizing:border-box}
  .trackingCard[data-print-receipt] button{display:none!important}
 }
+.store .discountInput{display:grid;grid-template-columns:minmax(0,1fr) auto}
+.store .discountInput input{width:100%}
+.store .discountInput button{width:auto;min-width:90px}
+@media(max-width:480px){.store .discountInput{grid-template-columns:1fr}}
