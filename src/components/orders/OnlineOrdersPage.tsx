@@ -7,7 +7,9 @@ import ManagerDialog from "../ui/ManagerDialog";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
+import ProductArtwork from "../ProductArtwork";
 type Fulfillment = {
+  events?:{new_status:string|null;created_at:string}[];
   id: number;
   sale_id: number;
   location_id: number;
@@ -20,6 +22,7 @@ type Fulfillment = {
 };
 
 type OnlineOrder = {
+  items?:{quantity:number;variant?:{sku:string;size:string;color:string;product?:{id:number;name:string;slug:string;image_url:string}}}[];
   id: number;
   order_number: string;
   customer_id: number;
@@ -163,6 +166,8 @@ export default function OnlineOrdersPage({
     [getHeaders]
   );
 
+  const [offset,setOffset]=useState(0);
+  const [total,setTotal]=useState(0);
   const loadOrders = useCallback(async (isRefresh = false) => {
     await Promise.resolve();
     if (!canView) {
@@ -180,7 +185,8 @@ export default function OnlineOrdersPage({
 
       setError("");
 
-      const result = await request("/orders/staff/queue");
+      const result = await request("/orders/staff/queue?offset="+offset);
+      setTotal(result?.total_count??0);
 
       setOrders(Array.isArray(result?.orders) ? result.orders : []);
     } catch (err) {
@@ -193,7 +199,7 @@ export default function OnlineOrdersPage({
       setLoading(false);
       setRefreshing(false);
     }
-  }, [request, canView]);
+  }, [request, canView, offset]);
 
   useEffect(() => {
     const task = window.setTimeout(() => void loadOrders(), 0);
@@ -403,6 +409,7 @@ export default function OnlineOrdersPage({
       <section className="rounded-xl border bg-white p-5">
         <div className="mb-5">
           <h2 className="text-lg font-semibold">Order Queue</h2>
+            <div className="ops-strip"><button disabled={!offset||loading} onClick={()=>setOffset(offset-50)}>Previous</button>{total} orders · filters apply to page {1+offset/50}<button disabled={offset+50>=total||loading} onClick={()=>setOffset(offset+50)}>Next</button></div>
           <p className="text-sm text-gray-500">
             The latest online orders and their fulfillment status.
           </p>
@@ -466,6 +473,9 @@ export default function OnlineOrdersPage({
                   key={order.id}
                   className="rounded-xl border p-4 transition hover:border-gray-300"
                 >
+                  {order.items?.length?<details className="ops-events"><summary>{order.items.reduce((n,i)=>n+i.quantity,0)} units · Products and fulfillment history</summary>
+                    {order.items.map((i,index)=><div key={index}><ProductArtwork className="ops-thumb" product={i.variant?.product}/>{i.variant?.product?.name} × {i.quantity}<small className="block">{[i.variant?.sku,i.variant?.size,i.variant?.color].filter(Boolean).join(" / ")}</small></div>)}
+                    {fulfillment?.events?.slice().sort((a,b)=>a.created_at.localeCompare(b.created_at)).map((event,index)=><p key={index}>{dateTime(event.created_at)} · {event.new_status||"Fulfillment updated"}</p>)}</details>:null}
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="text-xs font-medium text-gray-500">

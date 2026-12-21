@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import ProductArtwork from "../ProductArtwork";
 import "./analytics.css";
@@ -41,7 +41,7 @@ const dimensionKey:Record<string,string>={Channel:"Channels",Status:"Status",Dep
 const notes:Record<Section,string>={
  Sales:"Paid or refunded orders excluding cancellations, by Manila order date. Completed is a subset. AOV uses net sales per recognized order. Return rate counts orders with completed returns divided by recognized orders.",
  Finance:"Gross less discounts and completed returned merchandise gives net sales. Gross profit uses discounted merchandise less allocated FIFO cost. Adjusted profit uses net sales less net FIFO cost. Tax and delivery stay separate. Collections and order refunds follow the order cohort. Processed refunds follow the refund date.",
- Products:"Historical lines include inactive items. Net units exclude completed returns. Activity groups overlap and must never be summed. Slow sellers are sold products with the fewest net units in this period. Unsold catalog items are excluded.",
+ Products:"Historical lines include inactive items. Net units exclude completed returns. Activity groups overlap and must never be summed. Slow sellers are sold products with the fewest net units in this period. The unfiltered zero-sales list compares current active products with recognized sale lines.",
  Inventory:"Current variant-location balances. Available equals on hand less reserved. Low means 1–5 available, out means zero or less. FIFO value requires matching quantities. Only movements use the date filter. Turnover and days outstanding are unavailable without reliable historical average value.",
  Purchasing:"Orders by purchase date, including drafts unless filtered. Receipt cost uses actual received quantities and receipt prices through today. Lead days run to first receipt. Promised delivery dates are unavailable.",
  Returns:"Requests by return date. Returned units count completed returns only. Restored units require recorded FIFO restoration. Refunds count successful return refunds by processing date. See Sales for the cohort return rate.",
@@ -69,7 +69,7 @@ async function request(q:Query,signal:AbortSignal){
 }
 function csv(q:Query,r:Report,prior?:Report){
  const cell=(v:unknown)=>'"'+String(v??"Unavailable").replace(typeof v==="string"&&!/^-\d+\.\d{2}$/.test(v)?/^(?=\s*[=+@\-\t\r\n])/:/(?!)/,"'").replaceAll('"','""')+'"';
- const lines:unknown[][]=[[sections[q.section],r.start,r.finish,"Asia/Manila",q.grain],...Object.entries(q.filters),[notes[q.section]]];
+ const lines:unknown[][]=[["ProGear staging · Includes synthetic history",new Date().toISOString()],[sections[q.section],r.start,r.finish,"Asia/Manila",q.grain],...Object.entries(q.filters),[notes[q.section]]];
  if(prior)lines.push(["Comparison",prior.start,prior.finish,q.comparison]);
  const tables={...r.tables,...(prior?.tables.Overview?{"Comparison overview":prior.tables.Overview}:{})};
  for(const [label,rows] of Object.entries(tables)){
@@ -84,41 +84,96 @@ function Cards({row,prior,keys}:{row?:Row;prior?:Row;keys:string[]}){
  if(!row)return null;
  return <div className="bi-cards">{keys.filter(k=>k in row).map(k=>{
  const current=row[k],prev=prior?.[k];
- return <article key={k}><span>{title(k)}</span><strong>{fmt(k,current)}</strong>{prior&&<small>{typeof current==="number"&&typeof prev==="number"&&prev>0&&!pct.has(k)?((current-prev)/prev*100).toFixed(1)+"% · ":""}Prior {fmt(k,prev)}</small>}</article>
+ return <article key={k}><span>{title(k)}</span><strong>{fmt(k,current)}</strong>{prior&&<small>{typeof current==="number"&&typeof prev==="number"&&pct.has(k)?(current-prev).toFixed(1)+" pp · ":typeof current==="number"&&typeof prev==="number"&&prev>0?((current-prev)/prev*100).toFixed(1)+"% · ":""}Prior {fmt(k,prev)}</small>}</article>
  })}</div>
 }
 function Bars({rows,k,label}:{rows:Row[];k:string;label:string}){
- const sorted=rows.filter(x=>typeof x[k]==="number").sort((a,b)=>Number(b[k])-Number(a[k]));
+ const sorted=label==="Approved ratings"?rows:rows.filter(x=>typeof x[k]==="number").sort((a,b)=>Number(b[k])-Number(a[k]));
  if(!sorted.length)return null;
  const peak=Math.max(1,...sorted.map(r=>Math.abs(Number(r[k]))));
  const total=sorted.reduce((a,b)=>a+Number(b[k]),0);
- return <article className="bi-box"><h3>{label}</h3><p>{title(k)} · {money.has(k)?"PHP":"count"}</p>{sorted.slice(0,8).map((r,i)=><div key={i} className="bi-bar"><span>{r.label||"Unassigned"}</span><b>{fmt(k,r[k])}{total>0&&["Channels","Departments","Suppliers"].includes(label)?" · "+(100*Number(r[k])/total).toFixed(1)+"%":""}</b><i><em style={{width:Math.abs(Number(r[k]))/peak*100+"%",background:Number(r[k])<0?"#ad5137":undefined}}/></i></div>)}</article>
+ return <article className="bi-box"><h3>{label}</h3><p>{title(k)} · {money.has(k)?"PHP":"count"}</p>{sorted.slice(0,8).map((r,i)=><div key={i} className="bi-bar"><span>{r.label||"Unassigned"}</span><b>{fmt(k,r[k])}{total>0&&["Channels","Departments","Suppliers","Approved ratings"].includes(label)?" · "+(100*Number(r[k])/total).toFixed(1)+"%":""}</b><i><em style={{width:Math.abs(Number(r[k]))/peak*100+"%",background:Number(r[k])<0?"#ad5137":undefined}}/></i></div>)}</article>
 }
-function Trend({rows,keys}:{rows:Row[];keys:string[]}){
+const palette=["#197353","#d69e29","#c45949","#56768e","#9371b8"];
+function Mix({rows,k,label,stack=false}:{rows:Row[];k:string;label:string;stack?:boolean}){
+ if(!rows.length||rows.some(r=>typeof r[k]!=="number"||Number(r[k])<0))return null;
+ const sum=rows.reduce((n,r)=>n+Number(r[k]),0);
+ if(!sum)return null;
+ const stops=rows.map((r,i)=>{
+   const start=rows.slice(0,i).reduce((n,x)=>n+Number(x[k]),0)*100/sum;
+   return palette[i%palette.length]+" "+start+"% "+(start+100*Number(r[k])/sum)+"%";
+ });
+ return <article className="bi-box"><h3>{label}</h3><div className={stack?"bi-stack":"bi-mix"}>
+ <div aria-hidden style={{background:(stack?"linear-gradient(to right,":"conic-gradient(")+stops.join(",")+")"}}/>
+ <section>{rows.map((r,i)=><div key={i} className="bi-line"><span><i style={{background:palette[i%palette.length]}}/>{r.label}</span><b>{fmt(k,r[k])} · {(Number(r[k])*100/sum).toFixed(1)}%</b></div>)}</section></div></article>
+}
+function Trend({rows,keys,grain}:{rows:Row[];keys:string[];grain:string}){
  const [selected,setSelected]=useState<number|null>(null);
- const id=useId();
  const series=keys.filter(k=>rows.some(r=>typeof r[k]==="number"));
  if(!series.length)return null;
- const values=rows.flatMap(r=>series.map(k=>Number(r[k]??0))),lo=Math.min(...values,0),hi=Math.max(1,...values);
- const x=(i:number)=>rows.length===1?300:14+i*572/(rows.length-1),y=(v:number)=>158-(v-lo)*144/(hi-lo);
+ const values=rows.flatMap(r=>series.flatMap(k=>typeof r[k]==="number"?[Number(r[k])]:[]));
+ const lo=Math.min(...values,0),hi=Math.max(1,...values);
+ const times=rows.map(r=>Date.parse(r.label)),span=times.at(-1)!-times[0];
+ const x=(i:number)=>span?24+552*(times[i]-times[0])/span:300,y=(v:number)=>158-(v-lo)*144/(hi-lo);
  const index=Math.min(selected??rows.length-1,rows.length-1);
- return <article className="bi-box"><h3>Period trend</h3><p>{money.has(series[0])?"PHP":series[0]==="rating"?"Stars":"Count"} · periods with activity</p>
- <div className="bi-scale">{fmt(series[0],hi)}</div>
- <svg viewBox="0 0 600 170" role="img" aria-label={series.map(title).join(", ")} onPointerMove={e=>{const b=e.currentTarget.getBoundingClientRect();setSelected(Math.max(0,Math.round(((e.clientX-b.left)/b.width*600-14)/572*(rows.length-1))))}}>
- {[0,1,2,3,4].map(i=><path key={i} d={"M14 "+(14+i*36)+"h572"} stroke="#dee6df"/>)}
- {series.map((k,n)=><g key={k} stroke={n?"#788522":"#146149"} fill="none" strokeWidth="3"><path d={rows.map((r,i)=>r[k]==null?"":(i&&rows[i-1][k]!=null?"L":"M")+x(i)+" "+y(Number(r[k]))).join(" ")}/>{rows[index][k]!=null&&<circle cx={x(index)} cy={y(Number(rows[index][k]))} r="5" fill="white"/>}</g>)}
+ const gap=({day:1,week:7,month:31,quarter:92,year:366} as Record<string,number>)[grain]*86400000;
+ const columns=keys[0]==="inbound"||keys[0]==="ordered";
+ const width=Math.min(17,230/rows.length,span?220*gap/span:17);
+ const label=series.map(title).join(" & ");
+ return <article className="bi-box"><h3>{label}</h3><p>{money.has(series[0])?"PHP":series[0]==="rating"?"Stars":"Count"} by {grain} · gaps indicate no observations</p>
+ {rows.length>1&&<><div className="bi-scale">{fmt(series[0],hi)}</div>
+ <svg viewBox="0 0 600 170" role="img" tabIndex={0} aria-label={label+". Use arrow keys to inspect observations."} onKeyDown={e=>{
+ if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();setSelected(Math.max(0,Math.min(rows.length-1,index+(e.key==="ArrowRight"?1:-1))))}
+ }} onPointerMove={e=>{const b=e.currentTarget.getBoundingClientRect(),target=(e.clientX-b.left)/b.width*600;setSelected(times.reduce((best,_,i)=>Math.abs(target-x(i))<Math.abs(target-x(best))?i:best,0))}}>
+ {[0,1,2,3,4].map(i=><path key={i} d={"M24 "+(14+i*36)+"h552"} stroke="#dee6df"/>)}
+ {series.map((k,n)=><g key={k} stroke={palette[n]} fill="none" strokeWidth="2.5">
+ {!columns&&<path d={rows.map((r,i)=>r[k]==null?"":(i&&rows[i-1][k]!=null&&times[i]-times[i-1]<=gap?"L":"M")+x(i)+" "+y(Number(r[k]))).join(" ")}/>}
+ {rows.map((r,i)=>r[k]==null?null:columns?<rect key={i} x={x(i)+(n-1)*width} y={y(Number(r[k]))} width={width*.9} height={y(0)-y(Number(r[k]))} stroke="none" fill={palette[n]}/>:<circle key={i} cx={x(i)} cy={y(Number(r[k]))} r={i===index?5:rows.length>100?1:2.5} fill="white"/>)}</g>)}
+ <path d={"M"+x(index)+" 8v150"} stroke="#495e56" strokeDasharray="4 4"/>
  </svg><div className="bi-scale">{fmt(series[0],lo)}</div>
- <div className="bi-line"><small>{rows[0].label}</small><small>{rows.at(-1)?.label}</small></div>
- <input type="range" aria-label="Inspect period" aria-describedby={id} min={0} max={rows.length-1} value={index} onChange={e=>setSelected(+e.target.value)}/>
- <div id={id}><b>{rows[index].label}</b>{series.map((k,i)=><div className="bi-line" key={k}><span style={{color:i?"#626b12":"#146149"}}>● {title(k)}</span><b>{fmt(k,rows[index][k])}</b></div>)}</div></article>
+ <div className="bi-line"><small>{rows[0].label}</small><small>{rows.at(-1)?.label}</small></div></>}
+ <div aria-live="polite"><b>{rows[index].label}</b>{series.map((k,i)=><div className="bi-line" key={k}><span><i style={{background:palette[i]}}/>{title(k)}</span><b>{fmt(k,rows[index][k])}</b></div>)}</div></article>
+}
+function Unsold({rows}:{rows:Row[]}){
+ const [catalog,setCatalog]=useState<Row[]|null>();
+ useEffect(()=>{
+   const controller=new AbortController();
+   (async()=>{
+     const all:Row[]=[];
+     for(let offset=0;;offset+=100){
+       const {data,error}=await supabase.from("products").select("id,name,image_url,slug").eq("is_active",true).order("id").range(offset,offset+99).abortSignal(controller.signal);
+       if(error||!data)throw Error();
+       all.push(...data.map(p=>({...p,label:p.name,net_units:0})));
+       if(data.length<100)break;
+     }
+     if(!controller.signal.aborted)setCatalog(all);
+   })().catch(()=>{if(!controller.signal.aborted)setCatalog(null)});
+   return ()=>controller.abort();
+ },[]);
+ if(!catalog?.length||rows.some(r=>r.id==null))return <p>{catalog===undefined?"Checking active catalog…":"Zero-sales coverage unavailable."}</p>;
+ const sold=new Set(rows.map(r=>Number(r.id)));
+ const missing=catalog.filter(p=>!sold.has(Number(p.id))).map(({id,label,slug,image_url,net_units})=>({id,label,slug,image_url,net_units}));
+ return missing.length?<Grid label="Active products without sales" rows={missing}/>:<p>Every active product has a recognized sale line.</p>
+}
+function Coverage({rows}:{rows:Row[]}){
+ if(!rows.length||rows.some(r=>!("cogs" in r)))return null;
+ const affected=rows.filter(r=>r.cogs==null);
+ const total=rows.reduce((n,r)=>n+Number(r.orders),0);
+ const maximum=affected.reduce((n,r)=>n+Number(r.orders),0);
+ return <div className="bi-note"><strong>FIFO coverage · {maximum===affected.length?total-maximum:"At least "+(total-maximum)} of {total} orders fully costed</strong>
+ {maximum>0&&<p>{affected.length===maximum?maximum:affected.length+"–"+maximum} affected · {affected.map(r=>r.label+" ("+r.orders+" orders in group)").join(", ")}. Profit is unavailable for incomplete groups. Check Completed for fulfilled orders.</p>}</div>
 }
 function Grid({label,rows}:{label:string;rows:Row[]}){
  const [page,setPage]=useState(0),[sort,setSort]=useState(""),[asc,setAsc]=useState(false);
- const cols=["label",...Object.keys(rows[0]).filter(k=>visible(k)&&k!=="label")];
+ const [search,setSearch]=useState("");
+ if(label==="Overview")return <details className="bi-box"><summary>All measures</summary><dl className="bi-all">{Object.entries(rows[0]).filter(([k])=>visible(k)&&k!=="label").map(([k,v])=><div key={k}><dt>{title(k)}</dt><dd>{fmt(k,v)}</dd></div>)}</dl></details>;
+ rows=rows.filter(r=>String(r.label).toLowerCase().includes(search.toLowerCase())||!search);
+ const cols=["label",...Object.keys(rows[0]||{}).filter(k=>visible(k)&&k!=="label")];
  const list=sort?[...rows].sort((a,b)=>(asc?1:-1)*String(a[sort]).localeCompare(String(b[sort]),"en",{numeric:true})):rows;
  if(sort&&rows.some(r=>typeof r[sort]==="number"))list.sort((a,b)=>a[sort]==null?1:b[sort]==null?-1:(asc?1:-1)*(Number(a[sort])-Number(b[sort])));
- return <details className="bi-box" open={label==="Overview"}><summary>{label} · {rows.length}</summary>
- <div className="bi-scroll" tabIndex={0}><table><thead><tr>{cols.map(k=><th key={k}><button onClick={()=>{setAsc(sort===k?!asc:false);setSort(k);setPage(0)}}>{k==="label"?label:title(k)} {sort===k?asc?"↑":"↓":"↕"}</button></th>)}</tr></thead>
+ return <details className="bi-box"><summary>{label} · {rows.length}</summary>
+ <input type="search" aria-label={"Search "+label} placeholder={"Search "+label.toLowerCase()} value={search} onChange={e=>{setPage(0);setSearch(e.target.value)}}/>
+ {!rows.length&&<p>No matches.</p>}<div className="bi-scroll" tabIndex={0}><table><thead><tr>{cols.map(k=><th key={k}><button onClick={()=>{setAsc(sort===k?!asc:false);setSort(k);setPage(0)}}>{k==="label"?label:title(k)} {sort===k?asc?"↑":"↓":"↕"}</button></th>)}</tr></thead>
  <tbody>{list.slice(page*15,page*15+15).map((r,i)=><tr key={i}>{cols.map(k=><td key={k} className={typeof r[k]==="number"?"text-right":""}>{k==="label"&&typeof r.id==="number"&&<ProductArtwork className="bi-photo" product={{id:r.id,name:r.label,slug:String(r.slug||""),image_url:String(r.image_url||"")}}/>}{fmt(k,r[k])}</td>)}</tr>)}</tbody></table></div>
  {rows.length>15&&<div className="bi-line"><button disabled={!page} onClick={()=>setPage(page-1)}>Previous</button>{page+1} / {Math.ceil(rows.length/15)}<button disabled={(page+1)*15>=rows.length} onClick={()=>setPage(page+1)}>Next</button></div>}</details>
 }
@@ -127,13 +182,25 @@ export default function Analytics({permissions,onNavigate}:Props){
  const can=(key:string)=>permissions.includes("*")||permissions.includes(key);
  const allowed=(Object.keys(sections) as Section[]).filter(s=>s==="Reviews"?can("reviews.moderate"):can("reports."+gates[s]+".view"));
  const today=new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Manila"});
- const initial=executive?"Last 7 days":"Last 30 days";
+ const initial="Last 30 days";
  const [preset,setPreset]=useState(initial),[draft,setDraft]=useState(()=>range(initial,today));
  const [query,setQuery]=useState<Query>({section:allowed[0],a:draft[0],b:draft[1],grain:"day",filters:{},comparison:"Previous period"});
  const [response,setResponse]=useState<{q:Query;report?:Report;prior?:Report;stock?:Report;products?:Report;error?:string;partial?:boolean}>();
  const [choices,setChoices]=useState<Record<string,Row[]>>({});
  const stockAllowed=allowed.includes("Inventory"),productsAllowed=allowed.includes("Products");
  const section=query.section;
+ const [attention,setAttention]=useState<Record<string,number|null>>({});
+ useEffect(()=>{
+   if(!executive)return;
+   const c=new AbortController();
+   (async()=>{
+     const session=(await supabase.auth.getSession()).data.session;
+     if(!session||c.signal.aborted)return;
+     const res=await fetch(process.env.NEXT_PUBLIC_API_URL+"/orders/staff/attention",{headers:{Authorization:"Bearer "+session.access_token},signal:c.signal,cache:"no-store"});
+     if(res.ok){const data=await res.json();if(!c.signal.aborted)setAttention(data)}
+   })().catch(()=>{if(!c.signal.aborted)setAttention({})});
+   return ()=>c.abort();
+ },[executive,query]);
  useEffect(()=>{
  if(!section)return;
  const c=new AbortController();
@@ -147,24 +214,25 @@ export default function Analytics({permissions,onNavigate}:Props){
  executive&&productsAllowed?request({...query,section:"Products"},c.signal):undefined
  ]);
  if(c.signal.aborted)return;
- if(!Object.keys(query.filters).length){
+ if(!Object.keys(query.filters).length||section==="Finance"){
  const options:Record<string,Row[]>={};
  for(const d of dimensions[section])options[d]=report.tables[dimensionKey[d]]||[];
- setChoices(options);
+ if(section==="Finance"&&query.filters.Status)options.Status=Array.from(new Set(["Completed",query.filters.Status,...(report.tables.Status||[]).map(r=>r.label)])).map(label=>({label}));
+ setChoices(prev=>Object.keys(query.filters).length?{...options,...prev}:options);
  }
  setResponse({q:query,report,prior:prior.status==="fulfilled"?prior.value:undefined,stock:stock.status==="fulfilled"?stock.value:undefined,products:products.status==="fulfilled"?products.value:undefined,partial:[prior,stock,products].some(x=>x.status==="rejected")});
  }catch(err){if(!c.signal.aborted)setResponse({q:query,error:(err as Error).message})}
  }
  void load();return ()=>c.abort();
  },[query,section,executive,stockAllowed,productsAllowed]);
- if(!section)return <p>No reports available for this role.</p>;
- const ready=response?.q===query,r=ready?response.report:undefined,t=r?.tables||{},overview=t.Overview?.[0],prior=ready?response?.prior:undefined;
+ if(!section)return executive?<div className="bi"><h2>Dashboard</h2><div className="bi-actions">{[["Sales & POS","sales.create"],["Customers","customers.view"],["Payments & Refunds","payments.collect"],["Online Orders & Fulfillment","orders.fulfillment.view"]].filter(([,p])=>can(p)).map(([label])=><button key={label} onClick={()=>onNavigate(label)}>{label}</button>)}</div></div>:<p>No reports available for this role.</p>;
+ const ready=response?.q===query,r=ready?response.report:undefined,t=r?.tables||{},overview=t.Overview?.[0]??(section==="Returns"&&r?{label:"Returns",requests:0,requested_units:0,returned:0,restored_units:0} as Row:undefined),prior=ready?response?.prior:undefined;
  const inventory=section==="Inventory"?t:response?.stock?.tables;
  const products=section==="Products"?t:response?.products?.tables;
  const update=(patch:Partial<Query>)=>setQuery({...query,...patch});
  function changeRange(p:string,dates:[string,string]){
  setPreset(p);setDraft(dates);setChoices({});
- const [a,b]=dates;update({a,b,filters:{},grain:!a||Date.parse(b)-Date.parse(a)>100*86400000?"month":"day"});
+ const [a,b]=dates;update({a,b,filters:section==="Finance"?{Status:"Completed"}:{},grain:!a||Date.parse(b)-Date.parse(a)>100*86400000?"month":"day"});
  }
  const best=t.Trend?.filter(x=>typeof x.net_sales==="number").sort((x,y)=>Number(y.net_sales)-Number(x.net_sales))[0];
  const refundRows=t["Processed refunds"]||[];
@@ -175,9 +243,10 @@ export default function Analytics({permissions,onNavigate}:Props){
  <header className="bi-line"><div><div className="eyebrow">PROGEAR · ASIA/MANILA</div><h2>{executive?"Dashboard":"Reports & Analytics"}</h2></div>
  <div className="bi-actions"><button onClick={()=>update({})} disabled={!ready}>Refresh</button>
  {!executive&&<><button onClick={()=>window.print()}>Print</button>{can(exportGate)&&<button className="bi-primary" disabled={!r||!Object.values(t).some(rows=>rows?.length)} onClick={()=>r&&csv(query,r,prior)}>Export CSV</button>}</>}
- {executive&&<button className="bi-primary" onClick={()=>onNavigate("Reports & Analytics")}>Open reports →</button>}</div></header>
- {!executive&&<nav aria-label="Report sections">{allowed.map(s=><button key={s} aria-pressed={s===section} onClick={()=>{setChoices({});update({section:s,filters:{}})}}>{sections[s]}</button>)}</nav>}
+ {executive&&["reports.dashboard.view","reports.inventory.view","reports.sales.view","reports.customers.view","reports.purchases.view","reports.profit_loss.view"].some(can)&&<button className="bi-primary" onClick={()=>onNavigate("Reports & Analytics")}>Open reports →</button>}</div></header>
+ {!executive&&<nav aria-label="Report sections">{allowed.map(s=><button key={s} aria-pressed={s===section} onClick={()=>{setChoices({});update({section:s,filters:s==="Finance"?{Status:"Completed"}:{}})}}>{sections[s]}</button>)}</nav>}
  <div className="bi-tools">
+ <button onClick={()=>{changeRange(initial,range(initial,today));setQuery(q=>({...q,comparison:"Previous period"}))}}>Reset filters</button>
  <label>Reporting period<select value={preset} onChange={e=>e.target.value==="Custom"?setPreset("Custom"):changeRange(e.target.value,range(e.target.value,today))}>{dates.map(d=><option key={d}>{d}</option>)}</select></label>
  {preset==="Custom"&&<form onSubmit={e=>{e.preventDefault();changeRange("Custom",draft)}}>{["From","Through"].map((l,i)=><label key={l}>{l}<input type="date" required min={i?draft[0]:"1900-01-01"} max={today} value={draft[i]} onChange={e=>setDraft(i?[draft[0],e.target.value]:[e.target.value,draft[1]])}/></label>)}<button>Apply</button></form>}
  {!["Products","Customers"].includes(section)&&<label>Group dates<select value={query.grain} onChange={e=>update({grain:e.target.value})}>{["day","week","month","quarter","year"].map(g=><option value={g} key={g}>{title(g)}</option>)}</select></label>}
@@ -190,23 +259,43 @@ export default function Analytics({permissions,onNavigate}:Props){
  {prior&&comparison&&<small>Compared with {prior.start} – {prior.finish}{!prior.tables.Overview?.length?" · No matching prior records":""}</small>}
  {response?.partial&&<p role="alert">Some supporting reports could not load. Refresh to retry.</p>}
  {!overview&&<article className="bi-box"><h3>{section==="Reviews"?"No reviews in this period":"No matching records"}</h3><p>Try a different period or clear filters.</p></article>}
+ {query.b>"2026-11-30"&&<small>Staging · Synthetic history through 30 Nov 2026. Later activity is limited. Comparisons spanning this cutoff may overstate declines.</small>}
+ {Object.keys(query.filters).length>0&&<strong>{Object.entries(query.filters).map(([k,v])=>k+" · "+(choices[k]?.find(row=>String(row.id)===v)?.label||v)).join(" / ")}</strong>}
  <Cards row={overview} prior={prior?.tables.Overview?.[0]} keys={executive&&section==="Sales"?["net_sales","gross_profit","adjusted_profit","margin","completed","aov","orders","return_rate"]:main[section]}/>
  {["Sales","Finance","Returns"].includes(section)&&<div className="bi-line bi-note"><strong>Successful refunds · processing date</strong><b>{fmt("refunds",refunds)}</b></div>}
+ {executive&&<article className="bi-box"><h3>Needs attention · live queues</h3><div className="bi-actions">
+ {[
+ ["Pending store acceptance","Online Orders & Fulfillment","orders.fulfillment.view"],
+ ["Awaiting fulfillment","Online Orders & Fulfillment","orders.fulfillment.view"],
+ ["Pending payments","Payments & Refunds","payments.collect"],
+ ["Open purchase orders","Suppliers & Purchasing","purchases.view"],
+ ["Pending returns","Returns & Cancellations","returns.view"],
+ ["Pending reviews","Reviews & Feedback","reviews.moderate"]
+ ].filter(([, ,permission])=>can(permission)).map(([label,target])=><button key={label} onClick={()=>onNavigate(target)}>{label} · {attention[label]??"View"} →</button>)}</div></article>}
  {executive&&section!=="Inventory"&&inventory?.Overview&&<><h3>Inventory today · variant locations</h3><Cards row={inventory.Overview[0]} keys={["valuation","available","low_stock","out_of_stock"]}/></>}
  {executive&&inventory?.Overview&&can("inventory.view")&&<div className="bi-line bi-note"><span>{inventory.Overview[0].out_of_stock} variant locations have no available units.</span><button onClick={()=>onNavigate("Inventory")}>Inspect stock →</button></div>}
- {overview&&overview.cogs===null&&<p className="bi-note">Profit is unavailable because some lines lack full FIFO coverage. Select Completed in the detailed sales or financial report to check fulfilled orders.</p>}
+ {overview&&<Coverage rows={t.Status||[]}/>}
  {!executive&&best&&<div className="bi-line"><span>Highest net sales · {query.grain} starting {best.label}</span><strong>{fmt("net_sales",best.net_sales)}</strong></div>}
  <div className="bi-panels">
- {t.Trend&&<Trend key={query.a+section+query.grain} rows={t.Trend} keys={section==="Sales"||section==="Finance"?["net_sales","adjusted_profit"]:section==="Inventory"?["inbound","outbound"]:section==="Purchasing"?["ordered","received"]:section==="Reviews"?["rating"]:["requests","returned"]}/>}
- <Bars rows={t[ranks[section]]||[]} label={ranks[section]} k={metric[section]}/>
+ {t.Trend&&<Trend grain={query.grain} key={query.a+section+query.grain} rows={t.Trend} keys={section==="Sales"||section==="Finance"?["net_sales","adjusted_profit"]:section==="Inventory"?["inbound","outbound"]:section==="Purchasing"?["ordered","received"]:section==="Reviews"?["rating"]:["requests","returned"]}/>}
+ {section==="Sales"&&<Mix rows={t.Channels||[]} label="Net sales by channel" k="net_sales"/>}
+ {section==="Customers"&&overview&&<Mix label="Identified buyers" k="buyers" rows={[{label:"New",buyers:overview.new_buyers},{label:"Returning",buyers:overview.returning_buyers}]}/>}
+ {section==="Finance"&&overview&&<article className="bi-box"><h3>Merchandise to adjusted profit</h3>{["gross","discounts","returns_value","net_sales","net_cogs","adjusted_profit"].map(k=><div className="bi-line" key={k}><span>{["discounts","returns_value","net_cogs"].includes(k)?"Less ":""}{title(k)}</span><b>{fmt(k,overview[k])}</b></div>)}</article>}
+ {inventory?.Overview?.map(row=><Mix key="health" label="Stock health · all variant locations today" k="records" stack rows={["healthy","low_stock","out_of_stock"].map(k=>({label:title(k),records:row[k]}))}/>)}
+ {section==="Inventory"&&<Bars rows={t["Stock aging"]||[]} k="units" label="FIFO units by age"/>}
+ {section==="Reviews"&&<><Bars rows={[5,4,3,2,1].map(n=>({label:n+" stars",approved:t.Stars?.find(r=>Number(r.label)===n)?.approved??0}))} label="Approved ratings" k="approved"/>
+ {["Products","Departments"].map(group=>{const ranked=(t[group]||[]).filter(r=>Number(r.approved)>=3&&r.rating!=null).sort((a,b)=>Number(b.rating)-Number(a.rating));return <article className="bi-box" key={group}><h3>{group} · 3+ approved reviews</h3>{!ranked.length&&<p>Insufficient approved ratings.</p>}{ranked.slice(0,8).map((r,i)=><div className="bi-line" key={i}><span>{r.label}</span><b>{r.rating} / 5 · {r.approved} reviews</b></div>)}</article>})}</>}
+ {prior?.tables.Overview?.[0]&&overview&&<Bars rows={[{...overview,label:"Current"},{...prior.tables.Overview[0],label:"Previous"}]} label="Period comparison" k={main[section][0]}/>}
+ {!["Sales","Reviews"].includes(section)&&<Bars rows={t[ranks[section]]||[]} label={ranks[section]} k={metric[section]}/>}
  {executive&&<Bars rows={products?.Departments||[]} label="Departments" k="net_sales"/>}
  {products?.Products&&<Bars rows={products.Products} label="Best sellers" k="net_units"/>}
  {section==="Products"&&<><Bars rows={t.Products||[]} label="Sales leaders" k="net_sales"/><Bars rows={[...(t.Products||[])].sort((a,b)=>Number(a.net_units)-Number(b.net_units)).slice(0,8)} label="Slow sellers · lowest net units" k="net_units"/></>}
- {!executive&&refundRows.length>0&&<Trend rows={refundRows} keys={["refunds"]}/>}
- {!executive&&section==="Sales"&&t.Trend&&<Trend rows={t.Trend} keys={["gross","before_returns"]}/>}
+ {!executive&&refundRows.length>0&&<Trend grain={query.grain} rows={refundRows} keys={["refunds"]}/>}
+ {!executive&&section==="Sales"&&t.Trend&&<Trend grain={query.grain} rows={t.Trend} keys={["gross","before_returns"]}/>}
  </div>
- <p className="bi-note">{notes[section]} {["Finance","Sales","Products"].includes(section)&&"Incomplete historical allocations are shown as unavailable. Completed returns follow original order dates."}</p>
- {!executive&&Object.entries(t).sort(([a],[b])=>a==="Overview"?-1:b==="Overview"?1:a.localeCompare(b)).map(([k,rows])=>rows?.length?<Grid key={k} label={k} rows={rows}/>:null)}
+ {section==="Products"&&!Object.keys(query.filters).length&&<Unsold rows={t.Products||[]}/>}
+ <details className="bi-note"><summary>Definitions and coverage</summary>{notes[section]} {["Finance","Sales","Products"].includes(section)&&"Incomplete historical allocations are shown as unavailable. Completed returns follow original order dates."}</details>
+ {!executive&&Object.entries(t).sort(([a],[b])=>a==="Overview"?-1:b==="Overview"?1:a.localeCompare(b)).map(([k,rows])=>rows?.length?<Grid key={JSON.stringify(query)+k} label={k} rows={rows}/>:null)}
  {executive&&<div className="bi-actions">{[["Products","products.view"],["Online Orders & Fulfillment","orders.fulfillment.view"],["Suppliers & Purchasing","purchases.view"],["Reviews & Feedback","reviews.moderate"]].filter(([,p])=>can(p)).map(([label])=><button key={label} onClick={()=>onNavigate(label)}>{label} →</button>)}</div>}
  </>}
  </div>

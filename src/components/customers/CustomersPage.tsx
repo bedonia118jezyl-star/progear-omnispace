@@ -77,7 +77,9 @@ export default function CustomersPage({ permissions }: Props) {
   const canViewHistory = permissions.includes("*") ||
     permissions.includes("customers.history.view");
   const pageCount = Math.max(1, Math.ceil(customers.length / PAGE_SIZE));
-  const visibleCustomers = customers.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  const [order,setOrder]=useState("Name");
+  const completed=history.filter(x=>x.status==="Completed"&&x.payment_status==="Paid");
+  const visibleCustomers = [...customers].sort((a,b)=>order==="Name"?a.full_name.localeCompare(b.full_name):order==="Newest"?(b.created_at||"").localeCompare(a.created_at||""):a.id-b.id).slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
   const getHeaders = useCallback(async () => {
     const { data, error } = await supabase.auth.getSession();
@@ -279,15 +281,16 @@ export default function CustomersPage({ permissions }: Props) {
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row">
+        <select aria-label="Customer order" value={order} onChange={e=>{setOrder(e.target.value);setCurrentPage(0)}}><option>Name</option><option>Newest</option><option>Customer ID</option></select>
         <input
           type="search"
-          aria-label="Search customers by name"
+          aria-label="Name, email, phone or #ID"
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
             setCurrentPage(0);
           }}
-          placeholder="Search customers by name..."
+          placeholder="Name, email, phone or #ID..."
           className="w-full rounded-lg border px-4 py-2 text-sm"
         />
 
@@ -332,7 +335,7 @@ export default function CustomersPage({ permissions }: Props) {
               visibleCustomers.map((customer) => (
                 <tr key={customer.id} className="border-t">
                   <td className="px-4 py-3 font-medium">
-                    {customer.full_name}
+                    <span className="buyer-initial">{customer.full_name.trim().slice(0,1)}</span>{customer.full_name} <small>#{customer.id}</small>
                   </td>
                   <td className="px-4 py-3">
                     {customer.email || "—"}
@@ -461,6 +464,7 @@ export default function CustomersPage({ permissions }: Props) {
                 Purchase records for {selectedCustomer.full_name}
               </p>
 
+              {!historyLoading&&!historyError&&<p className="bi-note">{completed.length} paid completed orders · {peso(completed.reduce((a,x)=>a+Number(x.total_amount),0))} total {completed[0]?.created_at&&" · Latest "+new Date(completed[0].created_at).toLocaleDateString("en-PH",{timeZone:"Asia/Manila"})}</p>}
               {historyError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{historyError}</div>}
               {historyLoading ? (
                 <p role="status" className="py-6 text-center text-sm text-gray-500">Loading purchase history…</p>

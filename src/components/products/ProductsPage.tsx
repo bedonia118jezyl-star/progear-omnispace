@@ -142,6 +142,7 @@ export default function ProductsPage({
     const [classifications, setClassifications] =
         useState<FilterOption[]>([]);
 
+    const [listPage,setListPage]=useState(0);
     const [search, setSearch] = useState("");
     const [departmentId, setDepartmentId] = useState("");
     const [brandId, setBrandId] = useState("");
@@ -265,7 +266,7 @@ export default function ProductsPage({
                 result.push(...page);
                 if (page.length < 100) break;
             }
-            setProducts(result);
+            setListPage(0); setProducts(result);
         } catch (err) {
             setError(
                 err instanceof Error ? err.message : "Something went wrong."
@@ -522,6 +523,7 @@ export default function ProductsPage({
         return variants.filter((variant) => variant.is_active && variant.available).length;
     }
 
+    const productPage=Math.min(listPage,Math.max(0,Math.ceil(displayedProducts.length/25)-1));
     return (
         <div className="products-page">
             <div className="products-heading">
@@ -741,7 +743,7 @@ export default function ProductsPage({
                                     </td>
                                 </tr>
                             ) : (
-                                displayedProducts.map((product) => {
+                                displayedProducts.slice(productPage*25,productPage*25+25).map((product) => {
                                     const variants = product.product_variants || [];
 
                                     return (
@@ -785,7 +787,8 @@ export default function ProductsPage({
 
                 {!loading && !error && (
                     <div className="product-table-footer">
-                        Showing {displayedProducts.length} {statusFilter === "all" ? "products" : `${statusFilter} products`}
+                        <div className="ops-strip"><button disabled={!productPage} onClick={()=>setListPage(productPage-1)}>Previous</button> Page {productPage+1} of {Math.max(1,Math.ceil(displayedProducts.length/25))}<button disabled={(productPage+1)*25>=displayedProducts.length} onClick={()=>setListPage(productPage+1)}>Next</button></div>
+                        {displayedProducts.length} {statusFilter === "all" ? "products" : `${statusFilter} products`}
                     </div>
                 )}
 

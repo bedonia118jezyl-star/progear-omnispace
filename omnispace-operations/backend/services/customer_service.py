@@ -1,5 +1,6 @@
 
 import logging
+import re
 
 from fastapi import HTTPException
 from postgrest.exceptions import APIError
@@ -21,7 +22,16 @@ def get_customers(search: str | None = None):
         if search:
             search = search.strip()
             if search:
-                query = query.ilike("full_name", f"%{search}%")
+                if re.fullmatch(r"#[0-9]{1,18}", search):
+                    query = query.eq("id", int(search[1:]))
+                else:
+                    # Keep PostgREST operators and wildcards out of the OR expression.
+                    term = re.sub(r"[^\w@.+ '-]", " ", search[:128]).replace("_", " ").strip()
+                    if not term:
+                        return []
+                    query = query.or_(",".join(
+                        f'{field}.ilike."*{term}*"' for field in ("full_name", "email", "phone")
+                    ))
 
         return query.execute().data or []
 
@@ -62,8 +72,22 @@ def get_customer(customer_id: int):
         ) from error
 
 
+def check_contact(fields: dict, current_id: int | None = None):
+    if not fields.get("email"):
+        return
+    email = fields["email"].strip().lower()
+    pattern = re.sub(r"([%_])", r"\\\1", email)
+    matches = admin_supabase.table("customers").select("id").ilike("email", pattern)
+    if current_id is not None:
+        matches = matches.neq("id", current_id)
+    if matches.limit(1).execute().data:
+        raise HTTPException(status_code=409, detail="Email already registered. Find the existing customer.")
+    fields["email"] = email
+
+
 def create_customer(customer_data: dict):
     try:
+        check_contact(customer_data)
         result = (
             admin_supabase
             .table("customers")
@@ -89,7 +113,7 @@ def create_customer(customer_data: dict):
 
 def update_customer(customer_id: int, customer_data: dict):
     try:
-        get_customer(customer_id)
+        existing = get_customer(customer_id)
 
         # Do not overwrite existing values with fields the user did not submit.
         updates = {
@@ -98,6 +122,8 @@ def update_customer(customer_id: int, customer_data: dict):
             if key in {"full_name", "email", "phone", "address"}
         }
 
+        if updates.get("email") != existing.get("email"):
+            check_contact(updates, customer_id)
         if not updates:
             raise HTTPException(
                 status_code=400,

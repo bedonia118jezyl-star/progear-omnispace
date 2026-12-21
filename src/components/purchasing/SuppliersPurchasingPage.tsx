@@ -56,6 +56,13 @@ type Purchase = {
     }[];
 };
 
+function Progress({po}:{po:Purchase}){
+    const ordered=po.purchase_items?.reduce((n,i)=>n+i.quantity,0);
+    const received=po.purchase_receipts?.reduce((n,r)=>n+(r.purchase_receipt_items?.reduce((a,i)=>a+i.quantity_received,0)??0),0);
+    if(!ordered||received==null)return <small>{po.purchase_items?.length??0} lines · Receipt detail unavailable</small>;
+    return <div><progress max={ordered} value={received} aria-label="Units received"/> <small className="block">{received} / {ordered} units received · {Math.max(0,ordered-received)} unreceived</small></div>
+}
+
 type Location = {
     id: number;
     name: string;
@@ -910,7 +917,7 @@ export default function SuppliersPurchasingPage({
                                         <th className="p-3">Purchase ID</th>
                                         <th className="p-3">Supplier</th>
                                         <th className="p-3">Date</th>
-                                        <th className="p-3">Items</th>
+                                        <th className="p-3">Receiving</th>
                                         <th className="p-3">Total</th>
                                         <th className="p-3">Status</th>
                                         <th className="p-3">Action</th>
@@ -925,7 +932,7 @@ export default function SuppliersPurchasingPage({
                                             </td>
                                             <td className="p-3">{dateLabel(purchase.purchase_date)}</td>
                                             <td className="p-3">
-                                                {purchase.purchase_items?.length || 0}
+                                                <Progress po={purchase}/>
                                             </td>
                                             <td className="p-3 font-medium">
                                                 {money(purchaseTotal(purchase))}
@@ -1268,7 +1275,7 @@ export default function SuppliersPurchasingPage({
                                 <p className="text-xs font-semibold uppercase text-gray-500">
                                     Purchase Order
                                 </p>
-                                <h2 className="text-xl font-bold">PO-{selectedPurchase.id}</h2>
+                                <h2 className="text-xl font-bold">PO-{selectedPurchase.id}</h2><Progress po={selectedPurchase}/>
                                 <p className="text-sm text-gray-500">
                                     {selectedPurchase.suppliers?.name || "Supplier"} ·{" "}
                                     {dateLabel(selectedPurchase.purchase_date)}

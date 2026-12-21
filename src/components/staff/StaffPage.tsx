@@ -536,7 +536,7 @@ export default function StaffPage({ permissions }: Props) {
                 <tr>
                   <th className="px-4 py-3">Staff member</th>
                   <th className="px-4 py-3">Role</th>
-                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Employment</th>
                   <th className="px-4 py-3">Employment dates</th>
                   {canManage && (
                     <th className="px-4 py-3 text-right">Actions</th>

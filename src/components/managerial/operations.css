@@ -117,3 +117,32 @@
   .operations .main-content button:not(.text-link,.product-modal-close) { min-height: 42px; }
 }
 .operations .sidebar-bottom strong { overflow-wrap: anywhere; font-size: 13px; }
+
+body:has(.operations)>[role=note][aria-label="Academic demonstration data notice"]{display:none}
+.operations .ops-stage,.operations .ops-info,.buyer-initial{background:#eff6dd;color:#325112;border-radius:9px;padding:6px 9px;font-weight:600;font-size:12px}
+.operations .ops-info{margin-bottom:14px;padding:14px;font-size:14px}
+.ops-info p{font-weight:400;margin-top:4px}
+.buyer-initial{margin-right:9px}
+.operations .ops-thumb{width:46px;height:46px;float:left;margin-right:10px;border-radius:8px}
+.operations .ops-strip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.operations :is(.ops-strip button,.ops-link){padding:7px 12px;background:#edf4ec;color:#174631;font-weight:600}
+.operations :is(th,td){font-variant-numeric:tabular-nums}
+.operations td:has(>.ops-thumb){min-width:235px}
+.operations .nav-group .nav-item{min-height:35px;padding-block:7px}
+.operations .nav-heading{margin-block:8px 4px}
+@media(min-width:1100px){.operations:not(.compact){--rail:224px;--gutter:22px}}
+@media(max-width:760px){.operations .ops-stage{max-width:84px;line-height:1.2;font-size:11px;padding:4px}}
+
+.operations .ops-events{margin-bottom:10px;background:#f2f6ee;padding:10px;border-radius:9px}
+.operations .ops-events>div{min-height:54px;margin-block:8px}
+.operations main summary{cursor:pointer;font-weight:600}
+.operations main progress{accent-color:#176b50;max-width:100%}
+.operations main :is(.space-y-6,.space-y-5)>*:not(:last-child){margin-block-end:16px}
+.operations main table thead th{background:#f2f6f1;letter-spacing:.025em;color:#425c4c}
+.operations main table tbody tr:hover{background:#f8fbf4}
+.operations main table :is(td,th){padding-block:10px}
+.operations main .product-table :is(img,td img){object-fit:contain}
+.operations main :is(h1,h2){text-wrap:balance}
+.operations main [role=alert]{overflow-wrap:anywhere}
+.operations main :is(button,select):disabled{cursor:not-allowed;opacity:.58}
+.operations main :is(button,summary,a):focus-visible{outline:3px solid #32875a;outline-offset:2px}

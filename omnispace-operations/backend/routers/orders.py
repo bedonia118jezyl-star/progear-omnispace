@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from backend.auth import get_current_user
 from backend.user_service import identify_customer
 from backend.supabase_client import admin_supabase
-from backend.permissions import require_permission
+from backend.permissions import ROLE_PERMISSIONS, require_permission
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 
@@ -74,6 +74,32 @@ def get_customer_orders(
         raise HTTPException(status_code=500, detail="Unable to retrieve order history.")
 
 
+@router.get("/staff/attention")
+def staff_attention(staff=Depends(require_permission("dashboard.view"))):
+    """Only return counts for queues this staff member may open."""
+    allowed = ROLE_PERMISSIONS.get(staff["role"], set())
+    result = {}
+    for label, permission, table, statuses in (
+        ("Pending store acceptance", "orders.fulfillment.view", "order_fulfillments", ["Pending Store Acceptance"]),
+        ("Awaiting fulfillment", "orders.fulfillment.view", "order_fulfillments", ["Ready to Pick & Pack", "Ready for Pickup", "Shipped"]),
+        ("Pending payments", "payments.collect", "payment_transactions", ["Pending"]),
+        ("Open purchase orders", "purchases.view", "purchases", ["Submitted", "Partially Received"]),
+        ("Pending returns", "returns.view", "returns", ["Pending"]),
+        ("Pending reviews", "reviews.moderate", "product_reviews", ["Pending"]),
+    ):
+        if "*" not in allowed and permission not in allowed:
+            continue
+        try:
+            result[label] = (
+                admin_supabase.table(table).select("id", count="exact")
+                .in_("status", statuses).limit(1).execute().count
+            )
+        except Exception:
+            logger.warning("Could not retrieve queue count for %s", table)
+            result[label] = None
+    return result
+
+
 @router.get("/staff/queue")
 def get_staff_order_queue(
     status_filter: str | None = None,
@@ -91,7 +117,7 @@ def get_staff_order_queue(
                 "payment_status, payment_method, subtotal, "
                 "discount, delivery_fee, tax_amount, total_amount, "
                 "fulfillment_method, shipping_address, created_at, "
-                "fulfillment:order_fulfillments!inner(*)"
+                "fulfillment:order_fulfillments!inner(*,events:order_fulfillment_history(new_status,created_at))"
             )
         else:
             fulfillment_select = (
@@ -99,8 +125,13 @@ def get_staff_order_queue(
                 "payment_status, payment_method, subtotal, "
                 "discount, delivery_fee, tax_amount, total_amount, "
                 "fulfillment_method, shipping_address, created_at, "
-                "fulfillment:order_fulfillments(*)"
+                "fulfillment:order_fulfillments(*,events:order_fulfillment_history(new_status,created_at))"
             )
+
+        fulfillment_select += (
+            ",items:sale_items(quantity,variant:product_variants("
+            "sku,size,color,product:products(id,name,slug,image_url)))"
+        )
 
         query = (
             admin_supabase

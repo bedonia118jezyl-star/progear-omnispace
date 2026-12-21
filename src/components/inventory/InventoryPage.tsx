@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { supabase } from "../../lib/supabase";
+import ProductArtwork from "../ProductArtwork";
 import ManagerDialog from "../ui/ManagerDialog";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -46,7 +47,7 @@ type InventoryMovement = {
     created_at: string;
 };
 
-type InventoryVariantOption = { id: number; sku: string; name: string; is_active?: boolean };
+type InventoryVariantOption = { image_url?:string; id: number; sku: string; name: string; is_active?: boolean };
 
 export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permissions?: string[] }) {
     const [locations, setLocations] = useState<InventoryLocation[]>([]);
@@ -112,7 +113,7 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
                     stockResponse.json(),
                 ]);
 
-                const catalog: { product_variants?: { id: number; sku: string; is_active?: boolean }[]; name: string }[] = [];
+                const catalog: { image_url?:string; product_variants?: { id: number; sku: string; is_active?: boolean }[]; name: string }[] = [];
                 for (let offset = 0; ; offset += 100) {
                     const productsResponse = await fetch(`${API_URL}/products/?offset=${offset}&page_size=100`, { cache: "no-store" });
                     if (!productsResponse.ok) throw new Error("Unable to retrieve product variants for inventory.");
@@ -131,7 +132,7 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
                 setLocations(locationsData);
                 setStock(stockData);
                 setMovements(movementsData);
-                setCatalogVariants(catalog.flatMap(product => (product.product_variants || []).filter(variant => variant.is_active !== false).map(variant => ({ id: variant.id, sku: variant.sku, name: product.name, is_active: variant.is_active }))));
+                setCatalogVariants(catalog.flatMap(product => (product.product_variants || []).filter(variant => variant.is_active !== false).map(variant => ({ id: variant.id, sku: variant.sku, name: product.name,image_url:product.image_url, is_active: variant.is_active }))));
             } catch (err) {
                 setError(
                     err instanceof Error
@@ -185,6 +186,19 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
         } finally { setBusy(false); }
     }
 
+    const [page,setPage]=useState(0);
+    const [order,setOrder]=useState("Availability");
+    const [expanded,setExpanded]=useState(false);
+    const [movementFilter,setMovementFilter]=useState("");
+    const active=new Map(catalogVariants.map(v=>[v.id,v]));
+    const free=(row:InventoryStock)=>row.quantity_on_hand-row.quantity_reserved;
+    const actionable=(row:InventoryStock)=>active.has(row.variant_id)&&row.inventory_locations?.is_active;
+    const sources=new Map<number,InventoryStock>();
+    for(const row of stock)if(actionable(row)&&free(row)>5)sources.set(row.variant_id,row);
+    const advice=(row:InventoryStock)=>{
+        const donor=sources.get(row.variant_id);
+        return donor?"Check transfer from "+donor.inventory_locations.name+" · "+(free(donor)-5)+" above threshold":"Review replenishment";
+    };
     const filteredStock = stock.filter((item) => {
         const productName = item.product_variants?.products?.name || "";
         const sku = item.product_variants?.sku || "";
@@ -204,14 +218,16 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
             (stockStatus === "low-stock" && available > 0 && available <= 5) ||
             (stockStatus === "out-of-stock" && available <= 0);
 
-        return matchesSearch && matchesLocation && matchesStatus;
+        return matchesSearch && matchesLocation && matchesStatus && (stockStatus==="all"||actionable(item));
     });
 
+    filteredStock.sort((a,b)=>order==="Availability"?free(a)-free(b):String(a.product_variants?.sku).localeCompare(String(b.product_variants?.sku)));
+    const cursor=Math.min(page,Math.max(0,Math.ceil(filteredStock.length/25)-1));
     const lowStockItems = stock.filter((item) => {
         const available =
             item.quantity_on_hand - item.quantity_reserved;
 
-        return available <= 5;
+        return actionable(item)&&available <= 5;
     });
 
     const totalStock = stock.reduce(
@@ -289,7 +305,7 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
                     <div>
                         <h2 className="text-lg font-semibold">Stock Alerts</h2>
                         <p className="text-sm text-gray-500">
-                            Products that need inventory attention.
+                            Active variants with 0–5 free units per location. Check other sites before reordering.
                         </p>
                     </div>
 
@@ -306,11 +322,12 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
                     </div>
                 ) : lowStockItems.length === 0 ? (
                     <div className="rounded-lg bg-green-50 p-4 text-sm text-green-700">
-                        All stock levels are healthy. No alerts at this time.
+                        No active variant-location alerts.
                     </div>
                 ) : (
                     <div className="space-y-3">
-                        {lowStockItems.map((item) => {
+                        {lowStockItems.length>6&&<button className="ops-link" onClick={()=>setExpanded(!expanded)}>{expanded?"Show fewer":"Browse all alerts"}</button>}
+                        <div style={{maxHeight:360,overflow:"auto"}}>{lowStockItems.slice(0,expanded?undefined:6).map((item) => {
                             const available =
                                 item.quantity_on_hand - item.quantity_reserved;
 
@@ -325,7 +342,7 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
                                         </p>
                                         <p className="text-sm text-gray-500">
                                             {item.product_variants?.sku || "—"} ·{" "}
-                                            {item.inventory_locations?.name || "Unknown Location"}
+                                            {item.inventory_locations?.name || "Unknown Location"} · {advice(item)}
                                         </p>
                                     </div>
 
@@ -341,25 +358,29 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
                                     </span>
                                 </div>
                             );
-                        })}
+                        })}</div>
                     </div>
                 )}
             </div>
 
             <div className="rounded-xl border bg-white p-5">
                 <h2 className="mb-4 text-lg font-semibold">Stock Levels</h2>
+                <div className="ops-strip"><select aria-label="Stock order" value={order} onChange={e=>{setOrder(e.target.value);setPage(0)}}><option>Availability</option><option>SKU</option></select>
+                {filteredStock.length} records · Page {cursor+1} of {Math.max(1,Math.ceil(filteredStock.length/25))}
+                <button disabled={!cursor} onClick={()=>setPage(cursor-1)}>Previous</button>
+                <button disabled={(cursor+1)*25>=filteredStock.length} onClick={()=>setPage(cursor+1)}>Next</button></div>
                 <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-3">
                     <input
                         type="text"
                         placeholder="Search product or SKU..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
+                        aria-label="Product or SKU" value={searchTerm}
+                        onChange={(e) => {setPage(0);setSearchTerm(e.target.value)}}
                         className="rounded-lg border px-4 py-2 text-sm"
                     />
 
                     <select
-                        value={selectedLocation}
-                        onChange={(e) => setSelectedLocation(e.target.value)}
+                        aria-label="Location filter" value={selectedLocation}
+                        onChange={(e) => {setPage(0);setSelectedLocation(e.target.value)}}
                         className="rounded-lg border px-4 py-2 text-sm"
                     >
                         <option value="all">All Locations</option>
@@ -371,8 +392,8 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
                     </select>
 
                     <select
-                        value={stockStatus}
-                        onChange={(e) => setStockStatus(e.target.value)}
+                        aria-label="Active stock status" value={stockStatus}
+                        onChange={(e) => {setPage(0);setStockStatus(e.target.value)}}
                         className="rounded-lg border px-4 py-2 text-sm"
                     >
                         <option value="all">All Stock Status</option>
@@ -400,13 +421,15 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredStock.map((item) => (
+                                {filteredStock.slice(cursor*25,cursor*25+25).map((item) => (
                                     <tr
                                         key={`${item.variant_id}-${item.location_id}`}
                                         className="border-b"
                                     >
                                         <td className="p-3 font-medium">
+                                            <ProductArtwork className="ops-thumb" product={{...item.product_variants?.products,image_url:active.get(item.variant_id)?.image_url}}/>
                                             {item.product_variants?.products?.name || "Unknown"}
+                                            <small className="block">{[item.product_variants?.size,item.product_variants?.color].filter(Boolean).join(" / ")} {!actionable(item)?"Outside active catalog or location":free(item)<=5?advice(item):""}</small>
                                         </td>
                                         <td className="p-3">
                                             {item.product_variants?.sku || "—"}
@@ -429,20 +452,21 @@ export default function InventoryPage({ permissions = NO_PERMISSIONS }: { permis
 
             <div className="rounded-xl border bg-white p-5">
                 <h2 className="mb-4 text-lg font-semibold">
-                    Recent Inventory Movements
+                    Recent Inventory Movements · latest 100
                 </h2>
 
+                <select aria-label="Movement type" value={movementFilter} onChange={e=>setMovementFilter(e.target.value)}><option value="">All movements</option>{Array.from(new Set(movements.map(m=>m.movement_type))).map(t=><option key={t}>{t}</option>)}</select>
                 {movements.length === 0 ? (
                     <p className="text-gray-500">No inventory movements found.</p>
                 ) : (
-                    <div className="space-y-3">
-                        {movements.slice(0, 5).map((movement) => (
+                    <div className="space-y-3 max-h-96 overflow-auto">
+                        {movements.filter(m=>!movementFilter||movementFilter===m.movement_type).map((movement) => (
                             <div
                                 key={movement.id}
                                 className="flex justify-between border-b pb-3 text-sm"
                             >
                                 <div>
-                                    <p className="font-medium">{movement.movement_type}</p>
+                                    <p className="font-medium">{movement.movement_type} · {active.get(movement.variant_id)?.sku||"Variant #"+movement.variant_id} · {locations.find(l=>l.id===movement.location_id)?.name||"Site #"+movement.location_id}</p><small>{new Date(movement.created_at).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}</small>
                                     <p className="text-gray-500">
                                         {movement.notes || "No notes"}
                                     </p>

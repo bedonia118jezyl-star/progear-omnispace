@@ -138,9 +138,9 @@ const pageDescriptions: Record<string, string> = {
 };
 
 function Sidebar({
-  active, onNavigate, open, onClose, permissions, account,
+  active, onNavigate, open, onClose, permissions,
 }: {
-  account: StaffUser;
+
   active: string;
   onNavigate: (page: string) => void;
   open: boolean;
@@ -187,7 +187,7 @@ function Sidebar({
         </nav>
         <div className="sidebar-bottom">
           <div className="secure-icon"><Icon name="staff" size={17} /></div>
-          <div><strong>{account.name}</strong><span>{account.role}</span><span>Authorized access only</span></div>
+          <div><strong>Staging · Synthetic data</strong><span>Authorized access only</span></div>
         </div>
       </aside>
     </>
@@ -290,7 +290,7 @@ export default function ManagerialApp({
   return (
     <div className={compact ? "app-shell operations compact" : "app-shell operations"}>
       <Sidebar
-        account={staffUser}
+
         active={activePage}
         onNavigate={navigateToPage}
         open={sidebarOpen}
@@ -339,7 +339,7 @@ export default function ManagerialApp({
               </div>
             )}
             <button className="top-icon" onClick={() => setSearchOpen(!searchOpen)} aria-label="Search workspace" aria-expanded={searchOpen} title="Search modules (/ or Ctrl+K)"><Icon name="search" /></button>
-            <div className="topbar-divider" />
+            <span className="ops-stage">Staging · Synthetic data</span>
             <div className="account-chip">
               <div className="account-avatar" aria-label={`${staffUser.role} account`} title={`${staffUser.name} · ${staffUser.role}`}>{staffUser.name.trim().slice(0, 1).toUpperCase() || "P"}</div>
 
@@ -360,7 +360,7 @@ export default function ManagerialApp({
         </header>
         <main className="main-content" aria-label={activePage}>
           {activePage === "Dashboard" ? (
-            <Analytics onNavigate={navigateToPage} permissions={staffUser.permissions} />
+            <Analytics key="dashboard" onNavigate={navigateToPage} permissions={staffUser.permissions} />
           ) : activePage === "Products" ? (
             <ProductsPage
               canCreate={hasPermission(
@@ -379,7 +379,7 @@ export default function ManagerialApp({
           ) : activePage === "Inventory" ? (
             <InventoryPage permissions={staffUser.permissions} />
           ) : activePage === "Sales & POS" ? (
-            <POSPage />
+            <POSPage lookup={hasPermission(staffUser.permissions, ["customers.view"])} />
           ) : activePage === "Payments & Refunds" ? (
             <PaymentsPage />
           ) : activePage === "Returns & Cancellations" ? (
@@ -395,9 +395,9 @@ export default function ManagerialApp({
           ) : activePage === "Staff & Permissions" ? (
             <StaffPage permissions={staffUser.permissions} />
           ) : activePage === "Reports & Analytics" ? (
-            <Analytics permissions={staffUser.permissions} />
+            <Analytics key="reports" permissions={staffUser.permissions} />
           ) : activePage === "Settings" ? (
-            <SettingsPage canUpdate={hasPermission(staffUser.permissions, ["settings.update"])} />
+            <><aside className="ops-info"><strong>System information · ProGear-Staging-v2</strong><p>Academic demonstration environment with synthetic historical transactions and reviews. Isolated from OmniSpace. Reporting time zone is Asia/Manila.</p></aside><SettingsPage canUpdate={hasPermission(staffUser.permissions, ["settings.update"])} /></>
           ) : (
             <ModulePlaceholder page={activePage} />
           )}

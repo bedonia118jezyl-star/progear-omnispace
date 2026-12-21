@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import ProductArtwork from "../ProductArtwork";
+import ManagerDialog from "../ui/ManagerDialog";
+import "./register.css";
 import { supabase } from "../../lib/supabase";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -8,11 +11,11 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL;
 type Location = { id: number; name: string; code: string; location_type: string };
 type Variant = {
   id: number; sku: string; size: string | null; color: string | null;
-  price: number; is_active?: boolean;
+  material?: string; attributes?: Record<string,unknown>; price: number; is_active?: boolean;
 };
 type Product = {
   id: number; name: string; image_url: string | null;
-  brands?: { name: string } | null;
+  slug?: string; department_name?: string; brands?: { name: string } | null;
   product_variants: Variant[];
 };
 type StockRow = {
@@ -29,7 +32,19 @@ const money = (value: number) => new Intl.NumberFormat("en-PH", {
   style: "currency", currency: "PHP",
 }).format(value);
 
-export default function POSPage() {
+type Buyer = {id:number;full_name:string;email?:string;phone?:string};
+const description=(v:Variant)=>Array.from(new Set([v.size,v.color,v.material,...Object.values(v.attributes||{}).filter(x=>typeof x==="string"||typeof x==="number")].filter(Boolean))).join(" / ");
+export default function POSPage({lookup}:{lookup:boolean}) {
+  const [dept,setDept]=useState("");
+  const [choice,setChoice]=useState<Product|null>(null);
+  const [sku,setSku]=useState(0);
+  const [units,setUnits]=useState("1");
+  const [buyer,setBuyer]=useState<Buyer|null>(null);
+  const [term,setTerm]=useState("");
+  const [matches,setMatches]=useState<Buyer[]>([]);
+  const [hint,setHint]=useState("");
+  const [sold,setSold]=useState<CartLine[]>([]);
+  const [notice,setNotice]=useState("");
   const [locations, setLocations] = useState<Location[]>([]);
   const [locationId, setLocationId] = useState("");
   const [locationScope, setLocationScope] = useState<"organization" | "assigned">("assigned");
@@ -40,7 +55,7 @@ export default function POSPage() {
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [amountTendered, setAmountTendered] = useState("");
   const [referenceNumber, setReferenceNumber] = useState("");
-  const [customerId, setCustomerId] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -98,35 +113,48 @@ export default function POSPage() {
     return row ? row.quantity_on_hand - row.quantity_reserved : 0;
   }, [stock, locationId]);
 
+  useEffect(()=>{
+    if(!lookup||!term.trim())return;
+    const controller=new AbortController();
+    const timer=setTimeout(async()=>{
+      try{
+        const res=await fetch(API_URL+"/customers/?search="+encodeURIComponent(term.trim()),{signal:controller.signal,headers:{Authorization:"Bearer "+await token()}});
+        if(!res.ok)throw Error();
+        const rows:Buyer[]=await res.json();
+        if(controller.signal.aborted)return;
+        setMatches(rows.slice(0,8));
+        setHint(rows.length>8?"First eight matches. Narrow your search.":rows.length?"":"No customers found.");
+      }catch{if(!controller.signal.aborted)setHint("Customer lookup unavailable. Try again.");}
+    },300);
+    return ()=>{clearTimeout(timer);controller.abort()};
+  },[term,token,lookup]);
   const visibleProducts = useMemo(() => {
     const term = search.trim().toLowerCase();
     return products.filter((p) =>
-      (!term || p.name.toLowerCase().includes(term) ||
+      (!dept||p.department_name===dept) && (!term || p.name.toLowerCase().includes(term) ||
         p.product_variants.some((v) => v.sku.toLowerCase().includes(term))) &&
       p.product_variants.some((v) => v.is_active !== false && availableFor(v.id) > 0)
     );
-  }, [products, search, availableFor]);
+  }, [products, search, availableFor,dept]);
   const locationUnavailable = locations.length === 0;
 
-  const subtotal = cart.reduce((sum, line) =>
-    sum + Number(line.variant.price) * line.quantity, 0);
+  const subtotal = Math.round(100*cart.reduce((sum, line) =>
+    sum + Number(line.variant.price) * line.quantity, 0))/100;
   const cash = Number(amountTendered || 0);
   const canSubmit = cart.length > 0 && !!locationId &&
     (paymentMethod !== "Cash" || cash >= subtotal);
 
-  function addToCart(product: Product, variant: Variant) {
+  const remaining=(v:Variant)=>availableFor(v.id)-(cart.find(l=>l.variant.id===v.id)?.quantity||0);
+  const selected=choice?.product_variants.find(v=>v.id===sku&&v.is_active!==false);
+  function add(product:Product,v:Variant,n:number){
+    if(!Number.isInteger(n)||n<1||n>remaining(v)||submitting||v.is_active===false)return;
     setReceipt(null);
-    setCart((current) => {
-      const found = current.find((line) => line.variant.id === variant.id);
-      if (found) {
-        if (found.quantity >= availableFor(variant.id)) return current;
-        return current.map((line) => line.variant.id === variant.id
-          ? { ...line, quantity: line.quantity + 1 } : line);
-      }
-      return [...current, { variant, productName: product.name, quantity: 1 }];
-    });
+    setNotice(product.name+" · "+v.sku+" × "+n+" added");
+    setCart(lines=>lines.some(l=>l.variant.id===v.id)?lines.map(l=>l.variant.id===v.id?{...l,quantity:l.quantity+n}:l):[...lines,{variant:v,quantity:n,productName:product.name}]);
+    setChoice(null);setSearch("");
   }
-
+  function resetBuyer(){setBuyer(null);setTerm("");setHint("");setMatches([])}
+  function clearSale(){setCart([]);resetBuyer();setAmountTendered("");setReferenceNumber("");setNotice("");setPaymentMethod("Cash")}
   function changeQuantity(variantId: number, quantity: number) {
     if (quantity < 1) {
       setCart((current) => current.filter((line) => line.variant.id !== variantId));
@@ -139,7 +167,7 @@ export default function POSPage() {
   }
 
   async function completeSale() {
-    if (!canSubmit || submitting) return;
+    if (!canSubmit || submitting || term.trim() || !confirm("Complete "+money(subtotal)+" sale for "+(buyer?.full_name||"walk-in")+" via "+paymentMethod+"?")) return;
     setSubmitting(true);
     setError("");
     try {
@@ -157,13 +185,13 @@ export default function POSPage() {
           })),
           payment_method: paymentMethod,
           amount_tendered: paymentMethod === "Cash" ? cash : null,
-          customer_id: customerId.trim() ? Number(customerId) : null,
+          customer_id: buyer?.id ?? null,
           reference_number: referenceNumber.trim() || null,
         }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "POS transaction failed.");
-      setReceipt(data);
+      setSold(cart); setReceipt(data);clearSale();
       setCart([]);
       setAmountTendered("");
       setReferenceNumber("");
@@ -187,7 +215,7 @@ export default function POSPage() {
         </div>
         <label className="w-full text-sm font-medium text-slate-700 sm:w-auto">
           {locationScope === "organization" ? "Transaction location" : "Store location"}
-          <select aria-label={locationScope === "organization" ? "Transaction location" : "Store location"} value={locationId} disabled={locationUnavailable} onChange={(e) => { setLocationId(e.target.value); setCart([]); }}
+          <select aria-label={locationScope === "organization" ? "Transaction location" : "Store location"} value={locationId} disabled={locationUnavailable||submitting} onChange={e=>{if(!cart.length||confirm("Changing store clears this sale. Continue?")){setLocationId(e.target.value);clearSale();setReceipt(null)}}}
             className="mt-1 block w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 disabled:cursor-not-allowed disabled:bg-slate-100 sm:w-auto sm:min-w-56">
             {locationUnavailable && <option value="">No active Store locations</option>}
             {locations.map((loc) => <option key={loc.id} value={loc.id}>{loc.name}</option>)}
@@ -203,7 +231,7 @@ export default function POSPage() {
         <p className="font-semibold">{error}</p>
         {error.includes("no assigned store location") && <p className="mt-2 leading-6">This staff role needs an assigned operational Store. The Admin account remains organization-wide and selects an active Store per transaction.</p>}
       </div>}
-      {receipt && (
+      {receipt && (<section className="sale-proof"><strong>ProGear · {receipt.payment_method}</strong>{sold.map(l=><p key={l.variant.id}>{l.productName} · {l.variant.sku} × {l.quantity}</p>)}<button onClick={()=>window.print()}>Print receipt</button>
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><p className="text-sm font-semibold text-emerald-800">Sale completed successfully</p>
@@ -217,86 +245,60 @@ export default function POSPage() {
             <div><p className="text-xs text-emerald-700">Change</p><p className="font-semibold">{money(receipt.change_due)}</p></div>
           </div>
         </div>
-      )}
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
-        <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h2 className="font-semibold text-slate-900">Product catalog</h2><p className="text-xs text-slate-500">Only variants with available stock at this store are shown.</p></div>
-            <span aria-live="polite" aria-atomic="true" className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">{visibleProducts.length} products</span>
+      </section>)}
+      <fieldset disabled={submitting||locationUnavailable||!!receipt} className="register">
+        <section>
+          <div className="reg-filter">
+            <input type="search" aria-label="Scan SKU or search products" placeholder="Scan SKU or search products" value={search} onChange={e=>{setSearch(e.target.value);setNotice("")}} onKeyDown={e=>{
+              if(e.key!=="Enter"||e.repeat)return;
+              e.preventDefault();
+              const found=visibleProducts.flatMap(p=>p.product_variants.filter(v=>v.is_active!==false&&v.sku.toLowerCase()===search.trim().toLowerCase()).map(v=>({p,v})));
+              if(found.length!==1)return setNotice("No unique available SKU in this department.");
+              const {p,v}=found[0];
+              if(remaining(v)<1)return setNotice("No more units available here.");
+              add(p,v,1);
+            }}/>
+            <select value={dept} aria-label="Department" onChange={e=>setDept(e.target.value)}><option value="">All departments</option>{Array.from(new Set(products.map(p=>p.department_name).filter(Boolean))).sort().map(d=><option key={d}>{d}</option>)}</select>
           </div>
-          <input aria-label="Search POS products by name or SKU" value={search} onChange={(e) => setSearch(e.target.value)} disabled={locationUnavailable}
-            placeholder="Search product name or SKU…"
-            className="mt-4 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-[#176b50] focus:ring-2 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:bg-slate-100"/>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-            {visibleProducts.map((product) => (
-              <article key={product.id} className="rounded-xl border border-slate-200 p-3">
-                <div className="min-h-12">
-                  <p className="font-semibold text-slate-900">{product.name}</p>
-                  <p className="text-xs text-slate-500">{product.brands?.name || "Unbranded"}</p>
-                </div>
-                <div className="mt-3 space-y-2">
-                  {product.product_variants.filter((v) => v.is_active !== false && availableFor(v.id) > 0).map((variant) => (
-                    <div key={variant.id} className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
-                      <div className="min-w-0"><p className="text-sm font-medium">{money(Number(variant.price))}</p>
-                        <p className="truncate text-xs text-slate-500">{variant.sku}{variant.size ? ` · ${variant.size}` : ""}{variant.color ? ` · ${variant.color}` : ""} · {availableFor(variant.id)} available</p></div>
-                      <button aria-label={`Add ${product.name}, SKU ${variant.sku}, to sale`} onClick={() => addToCart(product, variant)} className="rounded-lg bg-[#176b50] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#104c3b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">Add</button>
-                    </div>
-                  ))}
-                </div>
-              </article>
-            ))}
-          </div>
-          {!locationUnavailable && visibleProducts.length === 0 && <p className="py-12 text-center text-sm text-slate-500">{search.trim() ? "No available products match this search at the selected location." : "No active catalog products with available stock at this location."}</p>}
+          <div role="status">{visibleProducts.length} products · {notice||"Available at this store"}</div>
+          <div className="reg-grid">{visibleProducts.map(p=>{
+            const variants=p.product_variants.filter(v=>v.is_active!==false);
+            const ready=variants.filter(v=>remaining(v)>0);
+            const prices=ready.map(v=>Number(v.price));
+            return <button key={p.id} disabled={!ready.length} onClick={()=>{
+              if(variants.length===1)return add(p,variants[0],1);
+              setChoice(p);setUnits("1");setSku(0);
+            }}><ProductArtwork product={p}/><small>{p.brands?.name}</small><strong>{p.name}</strong>
+            {ready.length?<><span>{new Set(prices).size>1?"From ":""}{money(Math.min(...prices))}</span><small>{ready.reduce((n,v)=>n+remaining(v),0)} available</small><b>{variants.length>1?"Select variant":"＋ Add"}</b></>:"All units in cart"}</button>
+          })}</div>
+          {!visibleProducts.length&&<p>No available items. Check your filters or store.</p>}
         </section>
-
-        <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 xl:sticky xl:top-5">
-          <div className="flex items-center justify-between"><h2 className="font-semibold text-slate-900">Current sale</h2>
-            <button onClick={() => setCart([])} disabled={cart.length === 0} className="text-xs font-medium text-slate-500 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50">Clear cart</button></div>
-          <div className="mt-4 max-h-[360px] space-y-3 overflow-y-auto">
-            {cart.map((line) => (
-              <div key={line.variant.id} className="border-b border-slate-100 pb-3">
-                <div className="flex justify-between gap-2"><div><p className="text-sm font-medium">{line.productName}</p><p className="text-xs text-slate-500">{line.variant.sku}</p></div>
-                  <p className="text-sm font-semibold">{money(Number(line.variant.price) * line.quantity)}</p></div>
-                <div className="mt-2 flex items-center gap-2">
-                  <button aria-label={`Decrease ${line.productName} quantity`} onClick={() => changeQuantity(line.variant.id, line.quantity - 1)} className="h-7 w-7 rounded-md border">−</button>
-                  <span className="w-6 text-center text-sm">{line.quantity}</span>
-                  <button aria-label={`Increase ${line.productName} quantity`} onClick={() => changeQuantity(line.variant.id, line.quantity + 1)} className="h-7 w-7 rounded-md border">+</button>
-                  <span className="ml-auto text-xs text-slate-500">{availableFor(line.variant.id)} available</span>
-                </div>
-              </div>
-            ))}
-            {cart.length === 0 && <p className="py-10 text-center text-sm text-slate-400">Add products to begin a sale.</p>}
-          </div>
-          <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
-            <label className="block text-xs font-medium text-slate-600">Customer ID (optional)
-              <input value={customerId} onChange={(e) => setCustomerId(e.target.value)} inputMode="numeric" placeholder="Customer ID" disabled={locationUnavailable}
-                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100"/></label>
-            <label className="block text-xs font-medium text-slate-600">Payment method
-              <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} disabled={locationUnavailable}
-                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100">
-                {["Cash","Card","E-wallet","Bank Transfer","QR Payment","Other"].map((m) => <option key={m}>{m}</option>)}
-              </select></label>
-            {paymentMethod === "Cash" ? (
-              <label className="block text-xs font-medium text-slate-600">Amount tendered
-                <input value={amountTendered} onChange={(e) => setAmountTendered(e.target.value)} type="number" min="0" step="0.01" placeholder="0.00" disabled={locationUnavailable}
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100"/></label>
-            ) : (
-              <label className="block text-xs font-medium text-slate-600">Payment reference (optional)
-                <input value={referenceNumber} onChange={(e) => setReferenceNumber(e.target.value)} placeholder="Reference number" disabled={locationUnavailable}
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100"/></label>
-            )}
-            <div className="flex justify-between text-sm"><span className="text-slate-500">Subtotal</span><span>{money(subtotal)}</span></div>
-            <div className="flex justify-between text-lg font-bold"><span>Total</span><span>{money(subtotal)}</span></div>
-            {paymentMethod === "Cash" && amountTendered && <div className="flex justify-between text-sm"><span className="text-slate-500">Estimated change</span><span>{money(Math.max(0, cash - subtotal))}</span></div>}
-            <button disabled={!canSubmit || submitting} onClick={completeSale}
-              className="w-full rounded-xl bg-[#176b50] px-4 py-3 font-semibold text-white hover:bg-[#104c3b] disabled:cursor-not-allowed disabled:bg-slate-300">
-              {submitting ? "Processing…" : "Complete sale"}
-            </button>
-            <p className="text-[11px] leading-4 text-slate-400">Final prices, tax, stock availability and FIFO cost layers are validated by the database transaction.</p>
-          </div>
+        <a className="reg-jump" href="#sale" onClick={e=>{e.preventDefault();document.getElementById("sale")?.scrollIntoView()}}>Current sale · {money(subtotal)}</a>
+        <aside id="sale">
+          <header><h2>Current sale</h2><button disabled={!cart.length} onClick={()=>confirm("Clear this sale?")&&clearSale()}>Clear</button></header>
+          <div className="reg-lines">{!cart.length&&<p>Select a product to begin.</p>}{cart.map(({variant:v,quantity:n,productName:name})=><article key={v.id}>
+            <ProductArtwork product={products.find(p=>p.product_variants.some(x=>x.id===v.id))}/>
+            <div><strong>{name}</strong><small>{v.sku} · {description(v)}</small>
+            <small>{money(Number(v.price))} each · {availableFor(v.id)} in store</small>
+            <header><button aria-label={"Decrease "+v.sku} disabled={n===1} onClick={()=>changeQuantity(v.id,n-1)}>−</button>{n}<button aria-label={"Increase "+v.sku} disabled={remaining(v)<1} onClick={()=>changeQuantity(v.id,n+1)}>+</button><strong>{money(n*Number(v.price))}</strong><button onClick={()=>changeQuantity(v.id,0)}>Remove</button></header></div>
+          </article>)}</div>
+          {lookup?<div>{buyer?<header>{buyer.full_name} #{buyer.id}<button onClick={resetBuyer}>Use walk-in</button></header>:<><label>Customer · {term?"select a match":"walk-in"}<input type="search" placeholder="Name, email or phone" value={term} onChange={e=>{setTerm(e.target.value);setMatches([]);setHint(e.target.value.trim()?"Searching…":"")}}/></label>
+          {term&&<button onClick={resetBuyer}>Use walk-in</button>}
+          {matches.map(m=><button className="block" key={m.id} onClick={()=>{resetBuyer();setBuyer(m)}}>{m.full_name} #{m.id} · {m.email||m.phone}</button>)}<small role="status">{hint}</small></>}</div>:<p>Walk-in</p>}
+          <label>Payment<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);setReferenceNumber("");setAmountTendered("")}}>{["Cash","Card","E-wallet","Bank Transfer","QR Payment","Other"].map(m=><option key={m}>{m}</option>)}</select></label>
+          {paymentMethod==="Cash"?<label>Tendered<input type="number" min="0" step=".01" value={amountTendered} onChange={e=>setAmountTendered(e.target.value)}/></label>:<label>Reference (optional)<input placeholder="Transaction reference only" value={referenceNumber} onChange={e=>setReferenceNumber(e.target.value)}/></label>}
+          <header>Total<strong>{money(subtotal)}</strong></header>
+          {paymentMethod==="Cash"&&<header>{cash>=subtotal?"Change":"Balance"}<strong>{money(Math.abs(cash-subtotal))}</strong></header>}
+          <button className="reg-pay" disabled={!canSubmit||!!term.trim()||submitting} onClick={completeSale}>{submitting?"Processing…":"Complete sale"}</button>
+          {error&&<p role="alert">{error}</p>}
         </aside>
-      </div>
+      </fieldset>
+      {choice&&<ManagerDialog title={choice.name} onClose={()=>setChoice(null)}>
+        <p>{locations.find(l=>String(l.id)===locationId)?.name} · Select a variant</p>
+        <div className="reg-options">{choice.product_variants.filter(v=>v.is_active!==false).map(v=><button key={v.id} aria-pressed={sku===v.id} disabled={remaining(v)<1} onClick={()=>{setSku(v.id);setUnits("1")}}><strong>{description(v)||v.sku}</strong> · {money(Number(v.price))}<small>{v.sku} · {remaining(v)} available</small></button>)}</div>
+        {selected&&<label>Quantity<input type="number" min={1} max={remaining(selected)} value={units} onChange={e=>setUnits(e.target.value)}/></label>}
+        <button className="reg-pay" disabled={!selected||!Number.isInteger(+units)||+units<1||+units>remaining(selected)} onClick={()=>selected&&add(choice,selected,+units)}>Add to sale</button>
+      </ManagerDialog>}
     </div>
   );
 }

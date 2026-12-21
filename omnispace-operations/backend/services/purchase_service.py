@@ -17,7 +17,7 @@ def get_purchases(status=None, supplier_id=None):
     try:
         query = (
             admin_supabase.table("purchases")
-            .select("*, suppliers(*), purchase_items(*)")
+            .select("*, suppliers(*), purchase_items(*), purchase_receipts(purchase_receipt_items(purchase_item_id,quantity_received))")
         )
 
         if status:

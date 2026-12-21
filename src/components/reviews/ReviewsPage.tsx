@@ -27,7 +27,7 @@ function Stats({rows}:{rows:Row[]}){
  <div className={s.metrics}>{[["Total reviews",rows.length],["Pending",rows.filter(r=>r.status==="Pending").length],["Approved",approved.length],["Approved average",approved.length?mean(approved).toFixed(2)+" / 5":"—"]].map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
  <details className={s.insights}><summary>Rating insights · approved reviews</summary>
  <div className={s.charts}>
- <section><h3>Rating distribution</h3>{[5,4,3,2,1].map(n=>{const count=approved.filter(r=>r.rating===n).length;return <div className={s.bar} key={n}><span>{n} ★</span><progress aria-label={n+" stars"} value={count} max={approved.length||1}/><b>{count}</b></div>})}</section>
+ <section><h3>Rating distribution</h3>{[5,4,3,2,1].map(n=>{const count=approved.filter(r=>r.rating===n).length;return <div className={s.bar} key={n}><span>{n} ★</span><progress aria-label={n+" stars"} value={count} max={approved.length||1}/><b>{count} {approved.length?"("+Math.round(count*100/approved.length)+"%)":""}</b></div>})}</section>
  <section><h3>Monthly satisfaction</h3><small>Average stars · latest six months with reviews</small>
  {!months.length&&<p>No approved reviews yet.</p>}
  {months.map(g=><div className={s.split} key={g.id}><span>{g.id}</span><b>{g.avg.toFixed(2)} ★ · {g.n} reviews</b></div>)}</section>
@@ -130,7 +130,7 @@ export default function ReviewsPage({permissions=[]}:{permissions?:string[]}){
  <div className={s.line}><ProductArtwork product={{...r,id:r.product_id}} className={s.thumb}/>
  <div><h3>{r.name}</h3><small>{r.department} · {r.customer} · {date(r.created_at)}{r.synthetic_batch&&" · Synthetic historical feedback"}</small>
  <div className={s.score}><span aria-label={r.rating+" out of 5"}>{"★".repeat(r.rating)}{"☆".repeat(5-r.rating)}</span> <b data-status={r.status}>{r.status}</b></div>
- <p>{r.review_text||"Rating only"}</p></div>
+ {r.review_text&&r.review_text.length>180?<details><summary>{r.review_text.slice(0,155)}… Read full review</summary><p>{r.review_text}</p></details>:<p>{r.review_text||"Rating only"}</p>}</div>
  <button aria-expanded={open===r.id} onClick={()=>setOpen(open===r.id?null:r.id)}>{open===r.id?"Close details":"Review details"}</button></div>
  {open===r.id&&<Decision r={r} refresh={refresh} canModerate={can("reviews.moderate")} canTrace={can("sales.history.view")}/>}</article>)}
  {pages>1&&<div className={s.tools}><button disabled={current===1} onClick={()=>setPage(current-1)}>Previous</button>Page {current} of {pages}<button disabled={current===pages} onClick={()=>setPage(current+1)}>Next</button></div>}
