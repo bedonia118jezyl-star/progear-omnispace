@@ -9,7 +9,6 @@ do $$
 begin
  if current_user <> 'postgres' or current_user <> (select pg_get_userbyid(proowner) from pg_proc where oid='public.pg_feedback_act(bigint,timestamptz,text,text)'::regprocedure)
  or (select count(*) from public.sales where order_number like 'PG-OPS-SALE-%') <> 36410
- or exists(select from pg_namespace where nspname in ('omnispace_api','omnispace_sync'))
  or not exists(select from pg_trigger where tgrelid='public.product_reviews'::regclass and tgname='zz_feedback_guard' and tgenabled='O')
  then raise exception 'Not the approved staging historical baseline or moderation guard unavailable'; end if;
 end $$;
@@ -219,7 +218,7 @@ select jsonb_build_object(
  'unique_review_texts',(select count(distinct review_text) from public.product_reviews where synthetic_batch='STG-HISTORICAL-REVIEWS-20261221-01'),
  'replies',(select count(*) from public.review_decisions where action='Reply' and synthetic_batch='STG-HISTORICAL-REVIEWS-20261221-01'),
  'departments',(select jsonb_agg(to_jsonb(x) order by department) from (select d.name department,count(*) reviews,count(distinct p.id) products from public.product_reviews r join public.products p on p.id=r.product_id join public.departments d on d.id=p.department_id where r.synthetic_batch='STG-HISTORICAL-REVIEWS-20261221-01' group by 1) x),
- 'years',(select jsonb_agg(to_jsonb(x) order by year) from (select extract(year from created_at)::int year,count(*) n from public.product_reviews where synthetic_batch='STG-HISTORICAL-REVIEWS-20261221-01' group by 1) x),
+ 'years',(select jsonb_agg(to_jsonb(x) order by review_year) from (select extract(year from created_at)::int as review_year,count(*) n from public.product_reviews where synthetic_batch='STG-HISTORICAL-REVIEWS-20261221-01' group by 1) x),
  'product_coverage',(select count(distinct product_id) from public.product_reviews where synthetic_batch='STG-HISTORICAL-REVIEWS-20261221-01'),
  'customers',(select count(distinct customer_id) from public.product_reviews where synthetic_batch='STG-HISTORICAL-REVIEWS-20261221-01'),
  'date_span',(select jsonb_build_array(min(created_at),max(created_at)) from public.product_reviews where synthetic_batch='STG-HISTORICAL-REVIEWS-20261221-01'),

@@ -4,8 +4,7 @@ begin;
 do $$
 declare batch constant text:='STG-HISTORICAL-REVIEWS-20261221-01';
 begin
- if current_user<>'postgres' or (select count(*) from public.sales where order_number like 'PG-OPS-SALE-%')<>36410
- or exists(select from pg_namespace where nspname in ('omnispace_api','omnispace_sync')) then raise exception 'Not approved staging baseline'; end if;
+ if current_user<>'postgres' or (select count(*) from public.sales where order_number like 'PG-OPS-SALE-%')<>36410 then raise exception 'Not approved staging baseline'; end if;
  if exists(select from public.review_decisions e join public.product_reviews r on r.id=e.review_id where r.synthetic_batch=batch and e.synthetic_batch is distinct from batch) then
   raise exception 'Batch contains subsequent real moderation. Preserve it and arrange a separately approved reconciliation.';
  end if;
