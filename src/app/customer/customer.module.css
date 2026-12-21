@@ -366,3 +366,50 @@
 .store .discountInput input{width:100%}
 .store .discountInput button{width:auto;min-width:90px}
 @media(max-width:480px){.store .discountInput{grid-template-columns:1fr}}
+.store .heroContent h1{letter-spacing:-.045em;line-height:.98}
+.store .filterBar{grid-template-columns:minmax(0,1fr) minmax(160px,220px) auto;align-items:center}
+.store .filterBar .searchForm{grid-column:auto}
+.store .filterToggle{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 18px;min-height:44px;border:1px solid var(--line);border-radius:8px;color:var(--forest);font-size:14px}
+.store .filterControls[data-open=false]{display:none}
+.productPage,.purchasePage,.confirmation{width:min(1140px,92%);margin:28px auto 72px;color:var(--forest)}
+.store .productPage .productDialog{display:grid;width:100%;max-height:none;overflow:visible;overscroll-behavior:auto;margin:16px 0 30px;gap:4%;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.productPage .productDialog .detailImage{position:relative;top:auto;background:#f8f9f5}
+.productPage .detailImage img{object-fit:contain}
+.productPage .productDialog .detailBody{padding:12px 0}
+.productPage .detailBody h2,.purchasePage h1,.confirmation h2{font-size:clamp(26px,3vw,39px);line-height:1.15;letter-spacing:-.035em;margin:12px 0 20px}
+.productPage .detailVariantTitle span{font-size:21px;color:var(--forest);font-weight:700}
+.productPage .detailActions{position:static;box-shadow:none}
+.productPage .detailDescription{max-width:76ch;font-size:16px;line-height:1.65}
+.purchaseGrid{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(320px,1fr);gap:4%;margin-top:24px;align-items:start}
+.purchaseGrid>*{min-width:0;overflow-wrap:anywhere}
+.purchasePage :is(.cartLines,.cartSummary,.checkoutForm){padding:0;border:0}
+.purchasePage .cartSummary>div{font-size:16px;margin-bottom:12px;gap:15px}
+.purchasePage .cartSummary p,.summaryPanel p{font-size:14px;line-height:1.5;color:#48594e;margin:12px 0}
+.purchasePage h3,.summaryPanel h3{font-size:19px;margin:12px 0}
+.store .purchasePage .checkoutForm label{font-size:14px}
+.store .purchasePage .checkoutForm :is(select,textarea){font-size:16px;padding:12px;border-radius:7px}
+.summaryPanel{position:sticky;top:100px;padding:22px;background:#f6f8f2;border-radius:12px}
+.summaryPanel .finalReview{border:0;padding:0;background:transparent}
+.summaryPanel>.primaryButton{margin-top:16px;width:100%}
+.store .trackingActions button,.store .orderCardAction button{width:auto;min-height:40px;flex:0 1 auto;padding:9px 16px;font-size:14px}
+.store .trackingActions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.store .trackingActions .cancelLink{margin-left:auto;color:#923e29;background:none;text-decoration:underline}
+.store .badgeGroup{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;align-items:center}
+.store .badgeGroup>span{white-space:nowrap}
+.store .orderCard{padding:14px 18px}
+.store .orderCardBody,.store .orderCardTop{padding:6px 0;gap:12px;flex-wrap:wrap}
+.store .orderCards{gap:12px}
+.store .orderPreview .orderThumb{width:52px;height:52px}
+.store .trackingPage>.progressSteps{display:flex;flex-wrap:wrap;gap:16px;margin:18px 0}
+.confirmation{max-width:680px;margin:12px auto;line-height:1.55}
+.confirmation p,.confirmation .trackingActions{margin:16px 0}
+@media(max-width:800px){
+ .store .filterBar{grid-template-columns:minmax(0,1fr) auto}
+ .store .filterBar .searchForm{grid-column:1/-1}
+ .store .productPage .productDialog,.purchaseGrid{grid-template-columns:minmax(0,1fr);gap:16px}
+ .productPage .productDialog .detailImage{width:min(100%,340px);margin:auto}
+ .summaryPanel{position:static;padding:16px}
+ .store .accountButton{min-width:42px;width:auto;border:0}
+ .store .trackingActions .cancelLink{margin-left:0}
+ .store .trackingPage>.progressSteps{display:grid;gap:8px}
+}
