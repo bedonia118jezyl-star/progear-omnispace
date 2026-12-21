@@ -241,7 +241,7 @@ export default function SettingsPage({ canUpdate = false }: { canUpdate?: boolea
             <span className="settings-readonly-tag">{canUpdate ? "Admin access" : "Read only"}</span>
           </div>
 
-          <div className="settings-values">
+          {!canUpdate && <div className="settings-values">
             <article className="settings-value-card">
               <span>Currency</span>
               <strong>{settings?.currency_code || "PHP"}</strong>
@@ -257,7 +257,7 @@ export default function SettingsPage({ canUpdate = false }: { canUpdate?: boolea
               <strong>{formatRate(settings?.tax_rate ?? null)}</strong>
               <small>Stored separately and used in checkout calculations</small>
             </article>
-          </div>
+          </div>}
 
           {canUpdate ? (
             <form className="settings-form" onSubmit={requestSettingsSave}>
@@ -266,7 +266,7 @@ export default function SettingsPage({ canUpdate = false }: { canUpdate?: boolea
               </div>
               <div className="settings-form-grid">
                 <label>
-                  Currency
+                  <span>Currency</span>
                   <input value="PHP" readOnly aria-readonly="true" />
                   <small>Currency is fixed to PHP by the database.</small>
                 </label>

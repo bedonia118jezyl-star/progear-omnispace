@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
+import { createContext, useContext, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import ProductArtwork from "../ProductArtwork";
 import "./analytics.css";
@@ -134,7 +135,7 @@ function Trend({rows,keys,grain}:{rows:Row[];keys:string[];grain:string}){
  <div className="bi-line"><small>{rows[0].label}</small><small>{rows.at(-1)?.label}</small></div></>}
  <div aria-live="polite"><b>{rows[index].label}</b>{series.map((k,i)=><div className="bi-line" key={k}><span><i style={{background:palette[i]}}/>{title(k)}</span><b>{fmt(k,rows[index][k])}</b></div>)}</div></article>
 }
-function Unsold({rows}:{rows:Row[]}){
+function Unsold({rows,onReady}:{rows:Row[];onReady:()=>void}){
  const [catalog,setCatalog]=useState<Row[]|null>();
  useEffect(()=>{
    const controller=new AbortController();
@@ -150,6 +151,7 @@ function Unsold({rows}:{rows:Row[]}){
    })().catch(()=>{if(!controller.signal.aborted)setCatalog(null)});
    return ()=>controller.abort();
  },[]);
+ useEffect(()=>{if(catalog!==undefined)onReady()},[catalog,onReady]);
  if(!catalog?.length||rows.some(r=>r.id==null))return <p>{catalog===undefined?"Checking active catalog…":"Zero-sales coverage unavailable."}</p>;
  const sold=new Set(rows.map(r=>Number(r.id)));
  const missing=catalog.filter(p=>!sold.has(Number(p.id))).map(({id,label,slug,image_url,net_units})=>({id,label,slug,image_url,net_units}));
@@ -163,7 +165,55 @@ function Coverage({rows}:{rows:Row[]}){
  return <div className="bi-note"><strong>FIFO coverage · {maximum===affected.length?total-maximum:"At least "+(total-maximum)} of {total} orders fully costed</strong>
  {maximum>0&&<p>{affected.length===maximum?maximum:affected.length+"–"+maximum} affected · {affected.map(r=>r.label+" ("+r.orders+" orders in group)").join(", ")}. Profit is unavailable for incomplete groups. Check Completed for fulfilled orders.</p>}</div>
 }
-function Grid({label,rows}:{label:string;rows:Row[]}){
+const PrintContext = createContext(false);
+
+// Keep column families together, repeating the report identifier on each band.
+const families = [
+ "orders completed units net_units aov return_rate",
+ "gross discounts before_returns returns_value net_sales share",
+ "cogs restored net_cogs gross_profit adjusted_profit margin",
+ "tax delivery collections order_refunds refunds",
+ "on_hand reserved available low_stock out_of_stock valuation",
+ "ordered received outstanding partial order_value receipt_cost",
+];
+function PrintTable({label, rows}:{label:string; rows:Row[]}) {
+ const keys = new Set(rows.flatMap(row => Object.keys(row).filter(visible)));
+ const identity = ["label","sku","location"].filter(key => keys.delete(key));
+ if (!identity.length && keys.size) {
+   const first = Array.from(keys)[0];
+   identity.push(first);
+   keys.delete(first);
+ }
+ const capacity = 7 - identity.length;
+ const bands:string[][] = [[]];
+ function add(group:string[]) {
+   for (let i=0; i<group.length; i+=capacity) {
+     const part = group.slice(i,i+capacity);
+     if (bands[bands.length-1].length + part.length > capacity) bands.push([]);
+     bands[bands.length-1].push(...part);
+   }
+ }
+ for (const family of families) add(family.split(" ").filter(key => keys.delete(key)));
+ add(Array.from(keys));
+ return <div className="bi-paper">{bands.map((band,index)=>{
+   const columns = [...identity,...band];
+   return <table key={index}>
+     <colgroup>{columns.map(key=><col key={key} style={key==="label" && columns.length>1 ? {width:"22%"}:undefined}/>)}</colgroup>
+     <thead>
+       <tr><th colSpan={columns.length}>{label} · {rows.length.toLocaleString("en-PH")} {rows.length===1?"row":"rows"}{bands.length>1 && " · Column group "+(index+1)+" of "+bands.length}</th></tr>
+       <tr>{columns.map(key=><th scope="col" key={key}>{key==="label"?label:title(key)}</th>)}</tr>
+     </thead>
+     <tbody>{rows.map((row,i)=><tr key={i}>{columns.map(key=>
+       <td key={key} className={typeof row[key]==="number"?"bi-number":undefined}>{fmt(key,row[key])}</td>
+     )}</tr>)}</tbody>
+   </table>
+ })}</div>
+}
+function Grid({label,rows}:{label:string;rows:Row[]}) {
+ const printing = useContext(PrintContext);
+ return <><ScreenGrid label={label} rows={rows}/>{printing && <PrintTable label={label} rows={rows}/>}</>;
+}
+function ScreenGrid({label,rows}:{label:string;rows:Row[]}){
  const [page,setPage]=useState(0),[sort,setSort]=useState(""),[asc,setAsc]=useState(false);
  const [search,setSearch]=useState("");
  if(label==="Overview")return <details className="bi-box"><summary>All measures</summary><dl className="bi-all">{Object.entries(rows[0]).filter(([k])=>visible(k)&&k!=="label").map(([k,v])=><div key={k}><dt>{title(k)}</dt><dd>{fmt(k,v)}</dd></div>)}</dl></details>;
@@ -179,6 +229,21 @@ function Grid({label,rows}:{label:string;rows:Row[]}){
 }
 export default function Analytics({permissions,onNavigate}:Props){
  const executive=!!onNavigate;
+ const [catalogFor,setCatalogFor] = useState<Report>();
+ const [printedAt,setPrintedAt] = useState("");
+ useEffect(()=>{
+   if(executive) return;
+   const prepare = () => flushSync(()=>setPrintedAt(new Date().toLocaleString("en-PH",{
+     timeZone:"Asia/Manila",dateStyle:"medium",timeStyle:"medium"
+   })));
+   const finish = () => setPrintedAt("");
+   window.addEventListener("beforeprint",prepare);
+   window.addEventListener("afterprint",finish);
+   return ()=>{
+     window.removeEventListener("beforeprint",prepare);
+     window.removeEventListener("afterprint",finish);
+   };
+ },[executive]);
  const can=(key:string)=>permissions.includes("*")||permissions.includes(key);
  const allowed=(Object.keys(sections) as Section[]).filter(s=>s==="Reviews"?can("reviews.moderate"):can("reports."+gates[s]+".view"));
  const today=new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Manila"});
@@ -240,10 +305,12 @@ export default function Analytics({permissions,onNavigate}:Props){
  const refunds=refundRows.reduce((sum,row)=>sum+Math.round(Number(row.refunds)*100),0)/100;
  const exportGate=section==="Reviews"?"reviews.moderate":"reports."+(section==="Finance"?"sales":gates[section])+".export";
  const comparison=compare(query.a,query.b,query.comparison);
- return <div className="bi">
+ const showUnsold = section==="Products"&&!Object.keys(query.filters).length;
+ const definitions = <>{notes[section]} {["Finance","Sales","Products"].includes(section)&&"Incomplete historical allocations are shown as unavailable. Completed returns follow original order dates."}</>;
+ return <PrintContext.Provider value={!!printedAt}><div className={executive?"bi":"bi bi-report"}>
  <header className="bi-line"><div><div className="eyebrow">PROGEAR · ASIA/MANILA</div><h2>{executive?"Dashboard":"Reports & Analytics"}</h2></div>
  <div className="bi-actions"><button onClick={()=>update({})} disabled={!ready}>Refresh</button>
- {!executive&&<><button onClick={()=>window.print()}>Print</button>{can(exportGate)&&<button className="bi-primary" disabled={!r||!Object.values(t).some(rows=>rows?.length)} onClick={()=>r&&csv(query,r,prior)}>Export CSV</button>}</>}
+ {!executive&&<><button disabled={!r || (showUnsold && catalogFor!==r)} onClick={()=>window.print()}>Print</button>{can(exportGate)&&<button className="bi-primary" disabled={!r||!Object.values(t).some(rows=>rows?.length)} onClick={()=>r&&csv(query,r,prior)}>Export CSV</button>}</>}
  {executive&&["reports.dashboard.view","reports.inventory.view","reports.sales.view","reports.customers.view","reports.purchases.view","reports.profit_loss.view"].some(can)&&<button className="bi-primary" onClick={()=>onNavigate("Reports & Analytics")}>Open reports →</button>}</div></header>
  {!executive&&<nav aria-label="Report sections">{allowed.map(s=><button key={s} title={sections[s]} aria-label={sections[s]} aria-pressed={s===section} onClick={()=>{setChoices({});update({section:s,filters:s==="Finance"?{Status:"Completed"}:{}})}}>{s}</button>)}</nav>}
  <div className="bi-tools">
@@ -256,12 +323,22 @@ export default function Analytics({permissions,onNavigate}:Props){
  {!!Object.keys(query.filters).length&&<button onClick={()=>update({filters:{}})}>Clear filters</button>}
  </div>
  {!ready?<p role="status">Calculating {sections[section].toLowerCase()}…</p>:response?.error?<p role="alert">{response.error}</p>:r&&<>
- <div className="bi-line"><h3>{sections[section]}</h3><span>{r.start} – {r.finish} · Manila</span></div>
+ {printedAt && <header className="bi-paper">
+   <strong>PROGEAR PH · SPORTS CENTER</strong>
+   <h1>{sections[section]}</h1>
+   <p>{r.start} – {r.finish} · {title(query.grain)}{prior && " · "+query.comparison} · Generated {printedAt} (Asia/Manila)</p>
+   <p>Filters · {Object.entries(query.filters).map(([key,value])=>{
+     const option = choices[key]?.find(row=>String(row.id)===value);
+     return key+" = "+(option ? option.label+" ("+value+")" : value);
+   }).join(" · ") || "All records in period"}</p>
+   <p>Staging · Includes synthetic historical data · PHP · Not connected to OmniSpace</p>
+ </header>}
+ <div className="bi-line bi-screen"><h3>{sections[section]}</h3><span>{r.start} – {r.finish} · Manila</span></div>
  {prior&&comparison&&<small>Compared with {prior.start} – {prior.finish}{!prior.tables.Overview?.length?" · No matching prior records":""}</small>}
  {response?.partial&&<p role="alert">Some supporting reports could not load. Refresh to retry.</p>}
  {!overview&&<article className="bi-box"><h3>{section==="Reviews"?"No reviews in this period":"No matching records"}</h3><p>Try a different period or clear filters.</p></article>}
  {query.b>"2026-11-30"&&<small>Staging · Synthetic history through 30 Nov 2026. Later activity is limited. Comparisons spanning this cutoff may overstate declines.</small>}
- {Object.keys(query.filters).length>0&&<strong>{Object.entries(query.filters).map(([k,v])=>k+" · "+(choices[k]?.find(row=>String(row.id)===v)?.label||v)).join(" / ")}</strong>}
+ {Object.keys(query.filters).length>0&&<strong className="bi-screen">{Object.entries(query.filters).map(([k,v])=>k+" · "+(choices[k]?.find(row=>String(row.id)===v)?.label||v)).join(" / ")}</strong>}
  <Cards row={overview} prior={prior?.tables.Overview?.[0]} keys={executive&&section==="Sales"?["net_sales","gross_profit","adjusted_profit","margin","completed","aov","orders","return_rate"]:main[section]}/>
  {["Sales","Finance","Returns"].includes(section)&&<div className="bi-line bi-note"><strong>Successful refunds · processing date</strong><b>{fmt("refunds",refunds)}</b></div>}
  {(t.Trend || section==="Sales") && <div className="bi-panels bi-trend">
@@ -296,10 +373,12 @@ export default function Analytics({permissions,onNavigate}:Props){
  {!executive&&refundRows.length>0&&<Trend grain={query.grain} rows={refundRows} keys={["refunds"]}/>}
  {!executive&&section==="Sales"&&t.Trend&&<Trend grain={query.grain} rows={t.Trend} keys={["gross","before_returns"]}/>}
  </div>
- {section==="Products"&&!Object.keys(query.filters).length&&<Unsold rows={t.Products||[]}/>}
- <details className="bi-note"><summary>Definitions and coverage</summary>{notes[section]} {["Finance","Sales","Products"].includes(section)&&"Incomplete historical allocations are shown as unavailable. Completed returns follow original order dates."}</details>
+ {showUnsold&&<Unsold rows={t.Products||[]} onReady={()=>setCatalogFor(r)}/>}
+ {printedAt && prior?.tables.Overview?.length ? <PrintTable label="Comparison overview" rows={prior.tables.Overview}/> : null}
+ {printedAt && <section className="bi-paper bi-note"><h3>Definitions and coverage</h3>{definitions}</section>}
+ <details className="bi-note"><summary>Definitions and coverage</summary>{definitions}</details>
  {!executive&&Object.entries(t).sort(([a],[b])=>a==="Overview"?-1:b==="Overview"?1:a.localeCompare(b)).map(([k,rows])=>rows?.length?<Grid key={JSON.stringify(query)+k} label={k} rows={rows}/>:null)}
  {executive&&<div className="bi-actions">{[["Products","products.view"],["Online Orders & Fulfillment","orders.fulfillment.view"],["Suppliers & Purchasing","purchases.view"],["Reviews & Feedback","reviews.moderate"]].filter(([,p])=>can(p)).map(([label])=><button key={label} onClick={()=>onNavigate(label)}>{label} →</button>)}</div>}
  </>}
- </div>
+ </div></PrintContext.Provider>
 }

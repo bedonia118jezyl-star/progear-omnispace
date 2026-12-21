@@ -218,3 +218,9 @@ body:has(.operations)>[role=note][aria-label="Academic demonstration data notice
 }
 .operations .main-content[aria-label="Payments & Refunds"] table :is(td,th):nth-child(4) { text-align:right; }
 .operations .main-content[aria-label="Returns & Cancellations"] h2 { font-size:17px; }
+
+/* The information banner and configuration panel share the workspace edge. */
+.operations .main-content .settings-page { width:100%; max-width:none; }
+.operations .settings-form-grid { max-width:60rem; }
+.operations .settings-form-grid label > span { line-height:1.5; }
+.operations .settings-form-grid input { max-width:20rem; }

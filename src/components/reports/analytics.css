@@ -71,3 +71,53 @@
 @media screen and (min-width:851px) and (max-width:1099px) {
   .operations .bi .bi-cards:has(article:nth-child(8):last-child) { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+.bi-paper { display:none; }
+@page progear-report { size:A4 landscape; margin:12mm 13mm; }
+
+@media print {
+  body:has(.bi-report) { page:progear-report; margin:0; background:white; }
+  body:has(.bi-report) > [role=note],
+  .operations:has(.bi-report) :is(.sidebar,.topbar,.app-footer,.bi-screen,button,nav,details,.bi-tools,.bi-actions),
+  .bi-report > header:not(.bi-paper) { display:none !important; }
+
+  .operations:has(.bi-report),
+  .operations:has(.bi-report) :is(.main-area,.main-content,.bi-report,.bi-paper,.bi-panels) {
+    display:block; position:static; padding:0; margin:0; width:100%; max-width:none;
+    height:auto; min-height:0; max-height:none; overflow:visible !important; background:white;
+  }
+  .operations .bi-report { color:#182b24; font:10pt/1.35 Arial,sans-serif; }
+  .operations .bi-report > * { margin-bottom:3mm; }
+  .operations .bi-report header.bi-paper { border-bottom:2pt solid #174631; padding-bottom:2mm; }
+  .operations .bi-report header.bi-paper strong { color:#174631; letter-spacing:.12em; }
+  .operations .bi-report header.bi-paper h1 { font-size:19pt; line-height:1.25; margin:1mm 0; }
+  .operations .bi-report :is(p,small,.bi-line>span,.bi-cards span) { font-size:9.5pt; color:#30463d; }
+  .operations .bi-report :is(h1,h3,header) { break-after:avoid; }
+  .operations .bi-report .bi-cards { display:flex; flex-wrap:wrap; gap:2mm; }
+  .operations .bi-report .bi-cards article { flex:1 1 14%; padding:2mm; background:white; color:#174631; }
+  .operations .bi-report .bi-cards strong { font-size:12pt; }
+  .operations .bi-report .bi-panels { font-size:0; }
+  .operations .bi-report .bi-panels article {
+    display:inline-block; vertical-align:top; width:49%; margin:0 1% 3mm 0;
+    padding:3mm; font-size:9.5pt; border-radius:0; break-inside:avoid; overflow-wrap:anywhere;
+  }
+  .operations .bi-report .bi-mix { margin-top:2mm; }
+  .operations .bi-report .bi-mix>div { width:27mm; height:27mm; }
+  .operations .bi-report .bi-note { padding:2mm; break-inside:avoid; }
+  .operations .bi-report .bi-paper table {
+    display:table; width:100%; min-width:0; table-layout:fixed; border-collapse:collapse;
+    margin:0 0 4mm; break-inside:auto; overflow:visible;
+  }
+  .operations .bi-report .bi-paper thead { display:table-header-group; break-inside:avoid; break-after:avoid; }
+  .operations .bi-report .bi-paper tr { break-inside:avoid; }
+  .operations .bi-report .bi-paper table :is(th,td) {
+    position:static; min-width:0; padding:1.5mm 2mm; text-align:left; vertical-align:top;
+    white-space:normal; overflow-wrap:anywhere; overflow:visible; text-transform:none;
+    font-size:9.5pt; line-height:1.25; letter-spacing:normal; border-bottom:.5pt solid #ccd8d1;
+  }
+  .operations .bi-report .bi-paper table thead tr:first-child th {
+    color:white; background:#174631; font-size:11pt;
+  }
+  .operations .bi-report .bi-paper table td.bi-number { text-align:right; font-variant-numeric:tabular-nums; }
+  .operations .bi-report .bi-paper tbody tr:nth-child(even) { background:#f4f7f5; }
+}
